@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const G = 24, JUMP_V = 7.6, WALK = 3.5, RUN = 6.1, R = 0.33, HEIGHT = 1.15, STEP = 0.42, MAX_SLOPE_NY = 0.8;
+const G = 24, JUMP_V = 7.6, JUMP_H = 5.4, WALK = 3.5, RUN = 6.1, R = 0.33, HEIGHT = 1.15, STEP = 0.42, MAX_SLOPE_NY = 0.8;
 const tmpN = new THREE.Vector3(), tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
 export class Player {
@@ -128,6 +128,10 @@ export class Player {
       vel.x += this.windX * dt; vel.z += this.windZ * dt;
       if (this.jumpBuf > 0 && (this.onGround && !steep || this.coyote > 0)) {
         vel.y = JUMP_V; this.onGround = false; this.coyote = 0; this.jumpBuf = 0;
+        // jumping while moving always launches you at near running speed, so normal gaps
+        // don't depend on holding run
+        const ws = Math.hypot(wx, wz), hs0 = Math.hypot(vel.x, vel.z);
+        if (ws > 0.5 && hs0 > 2.5 && hs0 < JUMP_H) { const k = JUMP_H / ws; vel.x = wx * k; vel.z = wz * k; }
         this.events.push({ type: 'jump' }); this.play('Jump', 0.08, 1.3);
         if (this.ground && this.ground.vy) vel.y += Math.max(0, this.ground.vy);
       }
