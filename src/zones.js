@@ -179,22 +179,21 @@ export function zoneContent(L) {
   add(0, 'meteor', { s: 42, idle: 1.2 });
   add(0, 'meteor', { s: 47, lead: 4 });
   add(0, 'punch', { s: 53, until: 1 });
-  add(0, 'punch', { s: 55, after: 1, windup: 0.12 });
+  add(0, 'punch', { s: 55, after: 1, double: true });
   add(0, 'sign', { s: 57.5, text: ['Jump'], side: U });
   add(0, 'bonk', { gap: 'm2', until: 1 });
-  add(0, 'punch', { s: 66, after: 1, power: 11 });
   add(0, 'clap', { s: 69.5, period: 2.4 });
 
   // 1. Pine Wood, then the first hairpin
   add(1, 'flag', { s: 3, fk: 'run', hops: 2, hopLen: 7, leap: true });
   add(1, 'logs', { s0: 12, s1: 34, n: 3, rate: 2.0 });
   add(1, 'lid', { gap: 'p1', mode: 'bridge', delay: 0.4 });
-  add(1, 'xbow', { s: 44 });
+  add(1, 'xbow', { s: 30, range: 9 });
   add(1, 'fall', { s: 50 });
   add(1, 'fall', { s: 56.5, dud: true, trigger: -3 });
   add(1, 'meteor', { s: 55, idle: 0.9, zone: 3 });
-  add(1, 'punch', { s: 61 });
-  add(1, 'clap', { s: 68, period: 2.2 });
+  add(1, 'punch', { s: 63.5 });
+  add(1, 'clap', { s: 70, period: 2.2 });
   add(1, 'punch', { s: 76 });
   add(1, 'meteor', { s: 83 });
 
@@ -206,9 +205,7 @@ export function zoneContent(L) {
   add(2, 'gust', { s: 18, phase: 2.4 });
   add(2, 'sign', { s: 22, text: ['Hold on'], side: U });
   add(2, 'sniper', { s: 27 });
-  add(2, 'punch', { s: 33 });
   add(2, 'lid', { gap: 'l1', mode: 'bridge', delay: 0.4 });
-  add(2, 'punch', { s: 44, after: 1 });
   add(2, 'gust', { s: 49, phase: 1 });
   add(2, 'roots', { s: 54, lateral: -1, h: 6, up: 9 });
   add(2, 'meteor', { s: 60 });
@@ -218,11 +215,9 @@ export function zoneContent(L) {
   // 3. Mushroom Hollow: holes you can only bounce over
   real(3);
   add(3, 'spores', { s: 9, until: 1 });
-  add(3, 'bounce', { s: 17.5, toward: 29, fwd: 10, up: 12 });
-  add(3, 'meteor', { s: 31, lead: 3, model: 'amanita', size: 2.4, cause: 'Hit by a falling mushroom.' });
-  add(3, 'bounce', { s: 37.5, toward: 28, fwd: 6, up: 10, fake: 'once', alt: { toward: 50, fwd: 10, up: 12 } });
-  add(3, 'punch', { s: 49.5, after: 1 });
-  add(3, 'thorns', { s: 52, len: 1.6 });
+  add(3, 'bounce', { s: 17.5, toward: 29, fwd: 11.5, up: 12 });
+  add(3, 'meteor', { s: 34, lead: 1.5, model: 'amanita', size: 2.4, cause: 'Hit by a falling mushroom.' });
+  add(3, 'bounce', { s: 37.5, toward: 28, fwd: 6, up: 10, fake: 'once', alt: { toward: 50, fwd: 11.5, up: 12 } });
   add(3, 'bounce', { s: 54.5, toward: 61, fwd: 5.2, up: 17.5 });
   add(3, 'clap', { s: 63, period: 2.4 });
   add(3, 'sign', { s: 66, text: ['Mushrooms are', 'not food'], side: U });
@@ -252,25 +247,23 @@ export function zoneContent(L) {
   add(5, 'fakehome', { s: L.marks.fakeHome.s - Z[5] });
   add(5, 'fall', { s: 41, tree: 'appleTree' });
   add(5, 'lid', { gap: 'o1', mode: 'fake', after: 1 });
-  add(5, 'punch', { s: 52, tree: 'appleTree' });
-  add(5, 'clap', { s: 58, period: 2.2 });
-  add(5, 'xbow', { s: 64 });
-  add(5, 'meteor', { s: 80 });
+  add(5, 'punch', { s: 54.5, tree: 'appleTree' });
+  add(5, 'clap', { s: 60, period: 2.2 });
+  add(5, 'xbow', { s: 70, range: 11 });
+  add(5, 'meteor', { s: 83 });
   add(5, 'punch', { s: 88 });
-  add(5, 'thorns', { s: 94, len: 2 });
+  add(5, 'thorns', { s: 95.5, len: 2 });
 
   // 6. Crater Lagoon: water below the ledge
   U = 1;
   real(6);
   add(6, 'coco', { s: 8, side: U });
-  add(6, 'coco', { s: 18, side: U });
+  add(6, 'coco', { s: 14, side: U });
   add(6, 'sign', { s: 26, text: ['Shortcut', '→'], side: U });
   add(6, 'catapult', { s: 33, land: -150, landSide: 0, flight: 5.5 });
   add(6, 'hat', { s: 33, side: 0, hat: 'cowboy' });
-  add(6, 'coco', { s: 40, side: U });
-  add(6, 'bazooka', { s: 46, side: U });
+  add(6, 'bazooka', { s: 46, side: U, range: 14 });
   add(6, 'lid', { gap: 'g1', mode: 'bridge', delay: 0.4 });
-  add(6, 'coco', { s: 58, side: U });
   add(6, 'meteor', { s: 64 });
   add(6, 'thorns', { s: 69, len: 2 });
 
@@ -278,15 +271,15 @@ export function zoneContent(L) {
   add(7, 'flag', { gap: 'a0', fk: 'bait', side: 0 });
   add(7, 'lid', { gap: 'a0', mode: 'fake' });
   add(7, 'logs', { s0: 7, s1: 21, n: 2, rate: 2.0 });
-  add(7, 'punch', { s: 28, after: 1 });
-  add(7, 'logs', { s0: 30, s1: 62, n: 1, chase: true, speed: 5.4 });
+  add(7, 'punch', { s: 30, after: 1 });
+  add(7, 'logs', { s0: 30, s1: 53, n: 1, chase: true, speed: 5.0 });
   add(7, 'fall', { s: 38 });
-  add(7, 'xbow', { s: 44 });
+  add(7, 'xbow', { s: 44, range: 9 });
   add(7, 'fall', { s: 50.5, dud: true, trigger: -3 });
   add(7, 'meteor', { s: 49, idle: 0.9, zone: 3 });
   add(7, 'clap', { s: 56, period: 2.2 });
   add(7, 'punch', { s: 62 });
-  add(7, 'punch', { s: 67, after: 1 });
+  add(7, 'punch', { s: 68.5, after: 1 });
   add(7, 'clap', { s: 78, period: 2.4 });
   add(7, 'meteor', { s: 86 });
   add(7, 'roots', { s: 93, toward: 85, h: 4, up: 11 });
@@ -296,9 +289,8 @@ export function zoneContent(L) {
   add(8, 'flag', { s: 3, fk: 'slap' });
   add(8, 'sign', { s: 9, text: ['Bridge', 'ahead'], side: U });
   add(8, 'logbridge', { gap: 'd1' });
-  add(8, 'xbow', { s: 17, off: 6 });
-  add(8, 'thorns', { s: 25, len: 2 });
-  add(8, 'sniper', { s: 30 });
+  add(8, 'xbow', { s: 10, off: 6, range: 9 });
+  add(8, 'thorns', { s: 27, len: 2 });
   add(8, 'sign', { s: 34, text: ['Solid', 'ground'], side: U });
   add(8, 'lid', { gap: 'd2', mode: 'fake' });
   add(8, 'punch', { s: 47 });
@@ -321,21 +313,19 @@ export function zoneContent(L) {
   U = 1;
   add(10, 'flag', { s: 3, fk: 'run', hops: 2, hopLen: 7, leap: true });
   add(10, 'ice', { s0: 10, s1: 38 });
-  add(10, 'gust', { s: 24, phase: 1.5, force: 16, side: U });
+  add(10, 'gust', { s: 24, phase: 1.5, period: 6, force: 16, side: U });
   add(10, 'hat', { s: 30, side: 0, hat: 'knit' });
-  add(10, 'punch', { s: 48, after: 1 });
-  add(10, 'meteor', { s: 52, model: 'sround', cause: 'Hit by a snowball.' });
+  add(10, 'punch', { s: 50, after: 1 });
   add(10, 'logs', { s0: 55, s1: 70, n: 2, rate: 2.2 });
   add(10, 'sniper', { s: 64 });
 
   // 11. Home
   add(11, 'meteor', { s: 6, n: 3, model: 'sround', cause: 'Hit by a snowball.' });
   add(11, 'lid', { gap: 'h1', mode: 'fake', after: 1 });
-  add(11, 'xbow', { s: 24 });
   add(11, 'punch', { s: 30 });
-  add(11, 'punch', { s: 34, after: 1 });
-  add(11, 'clap', { s: 40, period: 2.2 });
-  add(11, 'thorns', { s: 45, len: 2 });
+  add(11, 'punch', { s: 36.5, after: 1 });
+  add(11, 'clap', { s: 43, period: 2.2 });
+  add(11, 'thorns', { s: 49, len: 2 });
   add(11, 'sign', { s: 50, text: ['Home', 'Wipe your feet'], side: U });
   add(11, 'meteor', { s: 56, idle: 1.0 });
   add(11, 'home', { s: 60 });

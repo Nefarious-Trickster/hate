@@ -236,12 +236,32 @@ export function vnoise(x, z) {
 }
 
 // Height at world (x,z): triangle interpolation matching the render mesh split (a-b-d / b-c-d)
+// Cells along a gap's edge mix trail corners and pit corners, and plain interpolation
+// would slope the edge down and make every gap about a metre longer than it looks.
+// There, decide from the trail itself whether the point is over the gap: over it,
+// the ground is the pit floor; otherwise it is the trail, flat to the edge.
+const GAPF = 1;
+function pitEdge(T, c, x, z, u, v) {
+  const F = T.fixed, W = T.W, cs = [c, c + 1, c + W, c + W + 1];
+  let np = 0; for (const k of cs) if (F[k] === 4) np++;
+  if (np === 0 || np === 4) return null;
+  const L = T.L; let best = -1, bd = 1e9;
+  const i0 = T.near[cs[(u > 0.5 ? 1 : 0) + (v > 0.5 ? 2 : 0)]];
+  for (let j = Math.max(0, i0 - 5); j <= Math.min(L.n - 1, i0 + 5); j++) { const dd = (x - L.x[j]) ** 2 + (z - L.z[j]) ** 2; if (dd < bd) { bd = dd; best = j; } }
+  const wts = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v];
+  const over = (L.flags[best] & GAPF) && Math.sqrt(bd) <= L.w[best] / 2 + 0.35;
+  let sw = 0, sh = 0;
+  for (let k = 0; k < 4; k++) if ((F[cs[k]] === 4) === !!over) { sw += wts[k] + 1e-6; sh += (wts[k] + 1e-6) * T.h[cs[k]]; }
+  return sh / sw;
+}
 export function heightAt(T, x, z) {
   const fx = x - T.x0, fz = z - T.z0;
   let cx = Math.floor(fx), cz = Math.floor(fz);
   if (cx < 0) cx = 0; if (cz < 0) cz = 0; if (cx > T.W - 2) cx = T.W - 2; if (cz > T.H - 2) cz = T.H - 2;
   const u = Math.min(1, Math.max(0, fx - cx)), v = Math.min(1, Math.max(0, fz - cz));
   const c = cz * T.W + cx, a = T.h[c], b = T.h[c + 1], d = T.h[c + T.W], e = T.h[c + T.W + 1];
+  const pit = pitEdge(T, c, x, z, u, v);
+  if (pit !== null) return pit;
   // tris: (a,b,d) when u+v<=1 ; (b,e,d) otherwise
   if (u + v <= 1) return a + (b - a) * u + (d - a) * v;
   return e + (d - e) * (1 - u) + (b - e) * (1 - v);
@@ -252,6 +272,7 @@ export function normalAt(T, x, z, out) {
   if (cx < 0) cx = 0; if (cz < 0) cz = 0; if (cx > T.W - 2) cx = T.W - 2; if (cz > T.H - 2) cz = T.H - 2;
   const u = fx - cx, v = fz - cz;
   const c = cz * T.W + cx, a = T.h[c], b = T.h[c + 1], d = T.h[c + T.W], e = T.h[c + T.W + 1];
+  if (pitEdge(T, c, x, z, u, v) !== null) { out.x = 0; out.y = 1; out.z = 0; return out; }
   let gx, gz;
   if (u + v <= 1) { gx = b - a; gz = d - a; } else { gx = e - d; gz = e - b; }
   const l = Math.hypot(gx, 1, gz);

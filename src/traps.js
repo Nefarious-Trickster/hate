@@ -26,6 +26,10 @@ function treeFor(g, s) { return g.palette(s).trap; }
 function shake(o, amt, t) { o.rotation.x = Math.sin(t * 61) * amt; o.rotation.z = Math.cos(t * 53) * amt; }
 
 // 1. A tree beside the trail bends over and slaps you across it.
+// It starts its wind-up when you come within `reach` metres (along the trail) and
+// swings `windup` seconds later. The swing only covers `band` metres either side of
+// the trunk, so walking or running straight in gets you hit, and stopping when it
+// creaks makes it miss. After a miss it needs a few seconds to stand back up.
 export class Puncher extends Trap {
   constructor(g, o) {
     super(g, o);
@@ -33,39 +37,45 @@ export class Puncher extends Trap {
     const w = g.width(o.s) / 2;
     this.base = g.at(o.s, this.side * (w + 1.4));
     this.root = this.tree(o.tree || treeFor(g, o.s), this.base, Math.random() * 6, o.scale || 1);
-    const tp = g.at(o.s); this.dirx = tp.x - this.base.x; this.dirz = tp.z - this.base.z; const l = Math.hypot(this.dirx, this.dirz); this.dirx /= l; this.dirz /= l;
+    const tp = g.at(o.s); this.tp = tp; this.dirx = tp.x - this.base.x; this.dirz = tp.z - this.base.z; const l = Math.hypot(this.dirx, this.dirz); this.dirx /= l; this.dirz /= l;
     this.axis = new THREE.Vector3(this.dirz, 0, -this.dirx); // swing toward trail
     this.q0 = this.root.quaternion.clone();
-    this.power = o.power ?? 13; this.range = o.range ?? 3.4; this.cool = 0;
+    this.power = o.power ?? 13; this.cool = 0;
+    this.reach = o.reach ?? 4.5; this.band = o.band ?? 2.0; this.windup = o.windup ?? 0.6;
   }
-  reset() { this.state = 'idle'; this.t = 0; this.root.quaternion.copy(this.q0); this.cool = 0; }
-  update(dt) {
+  reset() { this.state = 'idle'; this.t = 0; this.root.quaternion.copy(this.q0); this.cool = 0; this.second = false; }
+  near(lim) {
     const p = this.g.player.pos;
-    const dx = p.x - this.base.x, dz = p.z - this.base.z, d = Math.hypot(dx, dz);
+    return Math.abs(this.g.playerS - this.s) < lim && Math.hypot(p.x - this.tp.x, p.z - this.tp.z) < lim + 2 && Math.abs(p.y - this.tp.y) < 2.5 + Math.abs(this.g.playerS - this.s) * 0.5 && this.alive();
+  }
+  bend(a) { this.root.quaternion.copy(this.q0).premultiply(new THREE.Quaternion().setFromAxisAngle(this.axis, a)); }
+  update(dt) {
     this.t += dt; if (this.cool > 0) this.cool -= dt;
     if (this.state === 'idle') {
-      if (this.cool <= 0 && d < this.range + 2.2 && Math.abs(p.y - this.base.y) < 3 && this.alive()) { this.state = 'wind'; this.t = 0; this.g.sfx('creak', this.base, { vol: 0.7 }); this.g.fx.burst(tmp2.copy(this.base).setY(this.base.y + 5), this.g.palette(this.s).leaf, 8, 2); }
+      if (this.cool <= 0 && this.near(this.reach)) { this.state = 'wind'; this.t = 0; this.second = false; this.g.sfx('creak', this.base, { vol: 0.9 }); this.g.fx.burst(tmp2.copy(this.base).setY(this.base.y + 5), this.g.palette(this.s).leaf, 10, 2); }
     } else if (this.state === 'wind') {
-      const a = -0.18 * ease(this.t / 0.22);
-      this.root.quaternion.copy(this.q0).premultiply(new THREE.Quaternion().setFromAxisAngle(this.axis, a));
-      if (this.t > (this.o.windup ?? 0.24)) { this.state = 'swing'; this.t = 0; this.g.sfx('whoosh', this.base); this.hit = false; }
+      const wu = this.second ? 0.2 : this.windup;
+      const e = this.second ? 1 : ease(this.t / wu); this.bend(-0.22 * e + Math.sin(this.t * 55) * 0.025 * e);
+      if (this.t > wu) { this.state = 'swing'; this.t = 0; this.g.sfx('whoosh', this.base); this.hit = false; }
     } else if (this.state === 'swing') {
-      const a = -0.18 + 1.25 * ease(this.t / 0.16);
-      this.root.quaternion.copy(this.q0).premultiply(new THREE.Quaternion().setFromAxisAngle(this.axis, a));
-      if (!this.hit && this.t > 0.07 && d < this.range + 2.5 && d > 0.4 && Math.abs(p.y - this.base.y) < 3.2 && this.alive()) {
-        const along = (dx * this.dirx + dz * this.dirz);
-        if (along > -0.5) {
-          this.hit = true;
-          const pw = this.power;
-          this.g.knock(this.dirx * pw, pw * 0.55, this.dirz * pw, 0.9, 'Punched by a tree.');
-          this.g.sfx('punch', p, { vol: 1 }); this.g.cam.shake(0.5);
-          this.g.fx.burst(this.g.player.center, this.g.palette(this.s).leaf, 14, 5);
-        }
+      this.bend(-0.22 + 1.29 * ease(this.t / 0.16));
+      if (!this.hit && this.t > 0.05 && this.t < 0.2 && this.near(this.band)) {
+        this.hit = true;
+        const pw = this.power;
+        this.g.knock(this.dirx * pw, pw * 0.55, this.dirz * pw, 0.9, 'Punched by a tree.');
+        this.g.sfx('punch', this.g.player.pos, { vol: 1 }); this.g.cam.shake(0.5);
+        this.g.fx.burst(this.g.player.center, this.g.palette(this.s).leaf, 14, 5);
       }
-      if (this.t > 0.45) { this.state = 'back'; this.t = 0; }
+      if (this.t > 0.45) {
+        // a double-swinger comes back for whoever walked in after the first miss
+        if (this.o.double && !this.second) { this.state = 'reswing'; this.t = 0; }
+        else { this.state = 'back'; this.t = 0; }
+      }
+    } else if (this.state === 'reswing') {
+      this.bend(1.07 - 1.29 * ease(this.t / 0.3));
+      if (this.t > 0.3) { this.state = 'wind'; this.t = 0; this.second = true; this.g.sfx('creak', this.base, { vol: 0.9, rate: 1.4 }); }
     } else if (this.state === 'back') {
-      const a = 1.07 * (1 - ease(this.t / 0.9));
-      this.root.quaternion.copy(this.q0).premultiply(new THREE.Quaternion().setFromAxisAngle(this.axis, a));
+      this.bend(1.07 * (1 - ease(this.t / 0.9)));
       if (this.t > 0.9) { this.state = 'idle'; this.cool = this.o.cooldown ?? 1.6; }
     }
   }
@@ -178,18 +188,18 @@ export class Coconut extends Trap {
     const palm = g.assets.make('palm', 'PalmTreeSet_LP027', { h: 9 });
     this.root = new THREE.Group(); this.root.position.copy(this.base); this.root.add(palm); this.add(this.root);
     this.top = this.base.clone().setY(this.base.y + 8);
-    this.cool = 1 + Math.random(); this.range = o.range ?? 26;
+    this.cool = 1 + Math.random(); this.range = o.range ?? 16;
   }
   reset() { this.cool = 1.2; }
   update(dt) {
     const p = this.g.player.pos; const d = p.distanceTo(this.base);
     this.cool -= dt;
     if (this.cool <= 0 && d < this.range && this.alive()) {
-      this.cool = this.o.rate ?? 1.6;
+      this.cool = this.o.rate ?? 2.2;
       const T = 0.9 + d * 0.025;
-      const tgt = tmp2.copy(p).addScaledVector(this.g.player.vel, T * 0.8); tgt.y += 0.6;
+      const tgt = tmp2.copy(p).addScaledVector(this.g.player.vel, T * 0.5); tgt.y += 0.6;
       const v = new THREE.Vector3((tgt.x - this.top.x) / T, (tgt.y - this.top.y + 0.5 * 18 * T * T) / T, (tgt.z - this.top.z) / T);
-      this.g.shoot({ model: 'coconut', pos: this.top.clone(), vel: v, grav: 18, r: 0.55, life: 4, kind: o => this.g.knock(o.vel.x * 0.6, 6, o.vel.z * 0.6, 0.6, 'Coconut.'), sfx: 'plop', hitSfx: 'woodhit' });
+      this.g.shoot({ model: 'coconut', pos: this.top.clone(), vel: v, grav: 18, r: 0.55, life: 4, kind: o => this.g.knock(o.vel.x * 0.35, 5, o.vel.z * 0.35, 0.5, 'Coconut.'), sfx: 'plop', hitSfx: 'woodhit' });
       this.g.sfx('whoosh', this.top, { vol: 0.5 });
       shake(this.root, 0.02, 1);
     }
@@ -207,7 +217,7 @@ export class Crossbow extends Trap {
     this.mount = new THREE.Group(); this.mount.add(this.gun); this.gun.rotation.y = Math.PI / 2;
     this.mount.position.copy(this.base).setY(this.base.y + (o.h ?? 3.6));
     this.add(this.mount); this.mount.scale.setScalar(0.01);
-    this.range = o.range ?? 20; this.cool = 0;
+    this.range = o.range ?? 14; this.cool = 0;
   }
   reset() { this.state = 'idle'; this.t = 0; this.mount.scale.setScalar(0.01); this.cool = 0; }
   update(dt) {
@@ -225,7 +235,7 @@ export class Crossbow extends Trap {
         this.state = 'fired'; this.t = 0;
         const c = this.pc().clone(); const from = this.mount.position.clone();
         const dir = c.sub(from).normalize();
-        this.g.shoot({ model: 'bolt', pos: from.addScaledVector(dir, 0.6), vel: dir.multiplyScalar(this.o.speed ?? 34), grav: 0, r: 0.45, life: 2, kind: () => this.g.kill('Shot by a tree.', 'shot') });
+        this.g.shoot({ model: 'bolt', pos: from.addScaledVector(dir, 0.6), vel: dir.multiplyScalar(this.o.speed ?? 20), grav: 0, r: 0.45, life: 2, kind: () => this.g.kill('Shot by a tree.', 'shot') });
         this.g.sfx('shot', this.mount.position, { vol: 0.9, rate: 1.3 });
       }
       if (d > this.range * 1.3 || !this.alive()) { this.state = 'hide'; this.t = 0; }
@@ -257,7 +267,7 @@ export class Roots extends Trap {
   update(dt) {
     const p = this.g.player.pos; this.t += dt;
     if (this.state === 'idle') {
-      if (Math.hypot(p.x - this.p.x, p.z - this.p.z) < 1.25 && Math.abs(p.y - this.p.y) < 0.6 && this.g.player.mode === 'play') { this.state = 'pop'; this.t = 0; this.g.sfx('crack', this.p, { vol: 1, rate: 0.8 }); }
+      if (Math.hypot(p.x - this.p.x, p.z - this.p.z) < (this.o.r ?? 0.95) && this.g.player.onGround && Math.abs(p.y - this.p.y) < 1.2 && this.g.player.mode === 'play') { this.state = 'pop'; this.t = 0; this.g.sfx('crack', this.p, { vol: 1, rate: 0.8 }); }
     } else if (this.state === 'pop') {
       if (this.t > (this.o.delay ?? 0.12)) {
         this.state = 'up'; this.t = 0;
@@ -265,7 +275,7 @@ export class Roots extends Trap {
         if (this.o.toward != null) { const q = this.g.at(this.o.toward); dx = q.x - this.p.x; dz = q.z - this.p.z; const l = Math.hypot(dx, dz); dx /= l; dz /= l; }
         else if (this.o.lateral) { const side = this.o.lateral; const q = this.g.at(this.s, side * 5); dx = q.x - this.p.x; dz = q.z - this.p.z; const l = Math.hypot(dx, dz); dx /= l; dz /= l; }
         const hp = this.o.h ?? 4;
-        if (Math.hypot(p.x - this.p.x, p.z - this.p.z) < 1.6 && Math.abs(p.y - this.p.y) < 1) {
+        if (Math.hypot(p.x - this.p.x, p.z - this.p.z) < (this.o.r ?? 0.95) + 0.35 && p.y - heightAt(this.g.T, p.x, p.z) < 0.6) {
           this.g.knock(dx * hp, this.o.up ?? 15, dz * hp, 0.6, null);
           this.g.sfx('boinglong', this.p, { vol: 0.6, rate: 0.7 });
         }
@@ -290,7 +300,7 @@ export class Bazooka extends Trap {
     const bush = g.assets.make(g.palette(o.s).bigBush); bush.scale.multiplyScalar(1.8); bush.position.copy(this.base); this.add(bush);
     this.gun = g.assets.make('cannon'); this.mount = new THREE.Group(); this.mount.add(this.gun); this.gun.rotation.y = Math.PI;
     this.mount.position.copy(this.base).setY(this.base.y + 1.0); this.add(this.mount);
-    this.cool = 1.5; this.range = o.range ?? 32;
+    this.cool = 1.5; this.range = o.range ?? 22;
   }
   reset() { this.cool = 1.5; }
   update(dt) {
@@ -300,7 +310,7 @@ export class Bazooka extends Trap {
     if (this.cool <= 0 && d < this.range && d > 4 && this.alive()) {
       this.cool = this.o.rate ?? 2.6;
       const T = 1.1 + d * 0.035, from = this.mount.position.clone().setY(this.mount.position.y + 0.4);
-      const tgt = tmp2.copy(p).addScaledVector(this.g.player.vel, T * 0.7);
+      const tgt = tmp2.copy(p).addScaledVector(this.g.player.vel, T * 0.4);
       const v = new THREE.Vector3((tgt.x - from.x) / T, (tgt.y - from.y + 0.5 * 14 * T * T) / T, (tgt.z - from.z) / T);
       this.g.shoot({ model: 'spikeball', pos: from, vel: v, grav: 14, r: 0.6, life: 5, explode: 2.8, cause: 'Shelled by a bush.', sfx: null });
       this.g.sfx('explosion', from, { vol: 0.5, rate: 1.6 }); this.g.fx.burst(from, [0x777777, 0xaaaaaa], 10, 2, { grav: -0.2 });
@@ -479,7 +489,7 @@ export class Thorns extends Trap {
   update(dt) {
     this.t += dt; const ps = this.g.playerS, p = this.g.player.pos;
     const inside = Math.abs(ps - this.s) < this.len / 2 + 0.2 && p.distanceTo(this.c) < this.len / 2 + this.w;
-    if (this.state === 'idle' && Math.abs(ps - this.s) < this.len / 2 + (this.o.reach ?? 1.6) && p.distanceTo(this.c) < this.len + this.w && this.alive()) { this.state = 'up'; this.t = 0; this.g.sfx('crack', this.c, { rate: 1.6 }); }
+    if (this.state === 'idle' && Math.abs(ps - this.s) < this.len / 2 + (this.o.reach ?? 3.0) && p.distanceTo(this.c) < this.len + this.w && this.alive()) { this.state = 'up'; this.t = 0; this.g.sfx('crack', this.c, { rate: 1.6 }); }
     if (this.state === 'up') {
       const k = ease(this.t / 0.1);
       for (const it of this.items) it.m.position.y = it.y - 1.1 + k * 1.1;
@@ -527,7 +537,7 @@ export class LogRoll extends Trap {
     this.s0 = o.s0; this.s1 = o.s1; this.s = (o.s0 + o.s1) / 2; this.logs = [];
     for (let i = 0; i < (o.n ?? 3); i++) {
       const m = g.assets.make('fallenLog', 'Object_25', 1); const sz = m.userData.size;
-      m.scale.set((g.width(o.s1) + 0.6) / sz.x, 1.1 / sz.y, 1.1 / sz.z); m.position.y = -0.55;
+      m.scale.set((g.width(o.s1) + 0.6) / sz.x, 0.8 / sz.y, 0.8 / sz.z); m.position.y = -0.4;
       const piv = new THREE.Group(); const inner = new THREE.Group(); inner.add(m);
       piv.add(inner); this.add(piv); piv.visible = false;
       this.logs.push({ piv, inner, s: -1, v: 0 });
@@ -537,7 +547,7 @@ export class LogRoll extends Trap {
   reset() { for (const l of this.logs) { l.s = -1; l.piv.visible = false; } this.cool = 0.5; }
   update(dt) {
     const ps = this.g.playerS; this.cool -= dt;
-    const arm = this.o.chase ? ps > this.s0 + 4 && ps < this.s0 + 10 : ps > this.s0 - 5 && ps < this.s1;
+    const arm = this.o.chase ? ps > this.s0 + 4 && ps < this.s0 + 10 : ps > this.s0 - 5 && ps < this.s1 - 6;
     if (arm && this.cool <= 0 && this.alive()) {
       const l = this.logs.find(l => l.s < 0);
       if (l) { l.s = this.o.chase ? this.s0 : this.s1; l.v = this.o.chase ? 3 : 0; l.piv.visible = true; this.cool = this.o.rate ?? 2.6; this.g.sfx('stones', this.g.at(this.s1), { vol: 0.8, range: 60 }); }
@@ -545,10 +555,10 @@ export class LogRoll extends Trap {
     const p = this.g.player.pos;
     for (const l of this.logs) {
       if (l.s < 0) continue;
-      l.v = Math.min(this.o.speed ?? 8.5, l.v + 9 * dt); l.s += (this.o.chase ? 1 : -1) * l.v * dt;
-      const q = this.g.at(l.s); const r = 0.55;
+      l.v = Math.min(this.o.speed ?? 6, l.v + 9 * dt); l.s += (this.o.chase ? 1 : -1) * l.v * dt;
+      const q = this.g.at(l.s); const r = 0.4;
       l.piv.position.set(q.x, q.y + r, q.z); l.piv.rotation.y = -q.h; l.inner.rotation.x -= l.v * dt / r;
-      if (Math.abs(this.g.playerS - l.s) < 0.9 && p.y - q.y < 0.8 && p.y - q.y > -1 && Math.hypot(p.x - q.x, p.z - q.z) < this.g.width(l.s)) {
+      if (Math.abs(this.g.playerS - l.s) < 0.7 && p.y - q.y < 0.55 && p.y - q.y > -1 && Math.hypot(p.x - q.x, p.z - q.z) < this.g.width(l.s)) {
         const side = this.g.downhillSide(l.s);
         const dir = this.g.at(l.s, side * 3); const dx = dir.x - q.x, dz = dir.z - q.z, ll = Math.hypot(dx, dz);
         this.g.knock(dx / ll * 7 - Math.sin(q.h) * 6, 8, dz / ll * 7 + Math.cos(q.h) * 6, 0.9, 'Rolled over.');
@@ -575,8 +585,9 @@ export class Watcher extends Trap {
     const tx = this.pos.x - cam.x, tz = this.pos.z - cam.z, tl = Math.hypot(tx, tz);
     const seen = (tx * fwd.x + tz * fwd.z) / tl > 0.62 && !this.g.paused;
     const dx = p.x - this.pos.x, dz = p.z - this.pos.z, d = Math.hypot(dx, dz);
-    if (!this.alive() || d > 40) return;
-    if (!seen && d > 1.2) {
+    // only while you're passing its stretch of trail, and it doesn't wander far from home
+    if (!this.alive() || d > 25 || Math.abs(this.g.playerS - this.s) > 12) return;
+    if (!seen && d > 1.2 && Math.hypot(this.pos.x + dx / d * 0.1 - this.home.x, this.pos.z + dz / d * 0.1 - this.home.z) < 7) {
       const sp = (this.o.speed ?? 5.5) * dt;
       this.pos.x += dx / d * sp; this.pos.z += dz / d * sp; this.pos.y = heightAt(this.g.T, this.pos.x, this.pos.z);
       this.root.position.copy(this.pos); this.root.rotation.x = 0; this.moved = true;
@@ -601,17 +612,17 @@ export class Catapult extends Trap {
     this.root = new THREE.Group(); this.root.position.copy(this.base); this.add(this.root);
     const palm = g.assets.make('palm', 'PalmTreeSet_LP025', { h: 6 }); this.root.add(palm);
     this.root.lookAt(this.pad.x, this.base.y, this.pad.z); palm.rotation.y = -Math.PI / 2;
-    this.leaf = g.assets.make('leafPlant'); this.leaf.scale.multiplyScalar(4); this.leaf.position.copy(this.pad).setY(this.pad.y + 0.02); this.add(this.leaf);
+    this.leaf = g.assets.make('leafPlant'); this.leaf.scale.multiplyScalar(2.6); this.leaf.position.copy(this.pad).setY(this.pad.y + 0.02); this.add(this.leaf);
     this.target = g.at(o.land, o.landSide ?? 0); this.target.y = heightAt(g.T, this.target.x, this.target.z);
   }
   reset() { this.state = 'idle'; this.t = 0; this.root.rotation.x = 0; }
   update(dt) {
     const p = this.g.player.pos; this.t += dt;
-    if (this.state === 'idle' && Math.hypot(p.x - this.pad.x, p.z - this.pad.z) < 1.5 && Math.abs(p.y - this.pad.y) < 0.6 && this.g.player.mode === 'play') {
+    if (this.state === 'idle' && Math.hypot(p.x - this.pad.x, p.z - this.pad.z) < (this.o.r ?? 0.9) && Math.abs(p.y - this.pad.y) < 0.4 && this.g.player.mode === 'play') {
       this.state = 'load'; this.t = 0; this.g.sfx('creak', this.base, { vol: 1, rate: 0.7 });
     } else if (this.state === 'load' && this.t > 0.3) {
       this.state = 'fling'; this.t = 0;
-      if (Math.hypot(p.x - this.pad.x, p.z - this.pad.z) < 2.2) {
+      if (Math.hypot(p.x - this.pad.x, p.z - this.pad.z) < (this.o.r ?? 0.9) + 0.6) {
         const T = this.o.flight ?? 5.5, G = 24;
         const vx = (this.target.x - p.x) / T, vz = (this.target.z - p.z) / T, vy = (this.target.y - p.y + 0.5 * G * T * T) / T;
         this.g.knock(vx, vy, vz, T * 0.9, null);
@@ -664,11 +675,11 @@ export class FruitRain extends Trap {
   update(dt) {
     const ps = this.g.playerS; this.cool -= dt;
     if (ps > this.s0 && ps < this.s1 && this.cool <= 0 && this.alive()) {
-      this.cool = this.o.rate ?? 0.35;
+      this.cool = this.o.rate ?? 0.5;
       const p = this.g.player.pos, v = this.g.player.vel;
       const x = p.x + v.x * 0.9 + (Math.random() - 0.5) * 5, z = p.z + v.z * 0.9 + (Math.random() - 0.5) * 5;
       const y = heightAt(this.g.T, x, z) + 9;
-      this.g.shoot({ model: 'apple', pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(0, -2, 0), grav: 18, r: 0.5, life: 3, kind: o => this.g.knock(v.x * 0.5, 4, v.z * 0.5, 0.45, null), hitSfx: 'plop' });
+      this.g.shoot({ model: 'apple', pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(0, -2, 0), grav: 18, r: 0.5, life: 3, kind: o => { const pl = this.g.player; if (pl.mode === 'play') { pl.vel.y = Math.max(pl.vel.y, 3.5); pl.onGround = false; this.g.cam.shake(0.15); } }, hitSfx: 'plop' });
     }
   }
 }
@@ -710,14 +721,15 @@ export class Bouncer extends Trap {
     this.m = g.assets.make('amanita', null, { h: 1.0 }); this.m.scale.set(W, 0.95, W); this.m.position.copy(this.p); this.add(this.m);
     this.sx = W;
     const top = this.p.y + 0.9;
-    this.col = g.phys.addBox({ x: this.p.x, y: top - 0.2, z: this.p.z, hx: 0.38 * W, hy: 0.2, hz: 0.38 * W, dynamic: true, floor: true, solid: false });
+    this.col = g.phys.addBox({ x: this.p.x, y: top - 0.2, z: this.p.z, hx: 0.46 * W, hy: 0.2, hz: 0.46 * W, dynamic: true, floor: true, solid: false });
     g.phys.addCyl({ x: this.p.x, z: this.p.z, r: 0.3, y0: this.p.y, y1: top - 0.1 });
     this.col.onStand = () => this.bounce();
     this.top = top; this.t = 9;
   }
   bounce() {
-    if (this.t < 0.3) return; this.t = 0;
     const pl = this.g.player;
+    if (this.t < 0.3 || pl.vel.y > 1) return; // passing up through the cap doesn't count
+    this.t = 0;
     let dx = 0, dz = 0;
     if (this.o.toward != null) { const tw = this.o.toward + (this.o.alt && this.o.fake !== 'once' ? 0 : 0); const q = this.g.at(tw, this.o.towardSide ?? 0); dx = q.x - this.p.x; dz = q.z - this.p.z; const l = Math.hypot(dx, dz); dx /= l; dz /= l; }
     const f = this.o.fwd ?? 3;
@@ -787,18 +799,19 @@ export class Sniper extends Trap {
     this.muzzle = this.base.clone().setY(this.base.y + 6);
     const geo = new THREE.CylinderGeometry(0.02, 0.02, 1, 4); geo.translate(0, 0.5, 0); geo.rotateX(Math.PI / 2);
     this.laser = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.8 })); this.add(this.laser); this.laser.visible = false;
-    this.aim = this.muzzle.clone(); this.range = o.range ?? 45;
+    this.aim = this.muzzle.clone(); this.range = o.range ?? 26;
   }
   reset() { this.state = 'idle'; this.t = 0; this.laser.visible = false; }
   update(dt) {
     const c = this.pc(); const d = c.distanceTo(this.muzzle); this.t += dt;
     if (this.state === 'idle') { if (d < this.range && this.alive()) { this.state = 'track'; this.t = 0; this.aim.copy(c).add(new THREE.Vector3(3, 2, 3)); } return; }
-    this.aim.lerp(c, 1 - Math.exp(-dt * (this.o.track ?? 2.2)));
+    const lock = this.o.lock ?? 1.7;
+    if (this.t < lock - 0.55) this.aim.lerp(c, 1 - Math.exp(-dt * (this.o.track ?? 2.2)));
     this.laser.visible = true; this.laser.position.copy(this.muzzle); this.laser.lookAt(this.aim);
     this.laser.scale.set(1, 1, this.muzzle.distanceTo(this.aim) + 1);
-    this.laser.material.opacity = 0.4 + 0.4 * Math.sin(this.t * (this.t > 1.2 ? 40 : 10));
+    this.laser.material.opacity = 0.4 + 0.4 * Math.sin(this.t * (this.t > lock - 0.55 ? 40 : 10));
     if (d > this.range * 1.2 || !this.alive()) { this.reset(); return; }
-    if (this.t > (this.o.lock ?? 1.7)) {
+    if (this.t > lock) {
       this.g.sfx('shot', this.muzzle, { vol: 1, range: 80, rate: 0.8 });
       if (this.aim.distanceTo(c) < 0.75) this.g.kill('Sniped by a pine.', 'shot');
       else this.g.fx.burst(this.aim, [0x9c8466, 0xcccccc], 8, 3);

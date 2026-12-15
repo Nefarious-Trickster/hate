@@ -278,9 +278,9 @@ export class Game {
     this.fx.burst(p, [0xff9a3a, 0xffd34a, 0x777777, 0x444444], 40, 7, { spread: 1 });
     const pl = this.player, c = pl.center, d = p.distanceTo(c);
     if (d < radius * 0.45) { this.kill(cause || 'Exploded.', 'blast'); return; }
-    if (d < radius * 1.8) {
+    if (d < radius * 1.1) {
       let dx = c.x - p.x, dz = c.z - p.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-      const f = 6 + 10 * (1 - d / (radius * 1.8));
+      const f = 5 + 7 * (1 - d / (radius * 1.1));
       this.knock(dx * f, 8, dz * f, 0.7);
     }
   }
