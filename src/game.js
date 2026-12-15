@@ -42,7 +42,7 @@ export class Game {
     this.projectiles = []; this.camDir = new THREE.Vector3(0, 0, -1);
     this.si = 0; this.playerS = 0; this.zone = 0; this.settled = 0;
     this.save = this.load();
-    this.settings = Object.assign({ master: 0.8, music: 0.55, sfx: 0.9, sens: 1, invertY: false, shadows: true, quality: 1 }, JSON.parse(localStorage.getItem('grudgewood-settings') || '{}'));
+    this.settings = Object.assign({ master: 0.8, music: 0.55, sfx: 0.9, sens: 1, invertY: false, shadows: true, quality: 1 }, (() => { try { return JSON.parse(localStorage.getItem('grudgewood-settings') || '{}') || {}; } catch (e) { return {}; } })());
     window.addEventListener('resize', () => this.resize()); this.resize();
   }
 
@@ -123,7 +123,7 @@ export class Game {
   }
   fresh() { return { v: 1, lit: {}, deaths: 0, time: 0, hats: [], hat: 'cap', flagHops: {}, fakeDone: false, maxS: 0, lost: 0, falls: 0, finished: false, best: null, started: false }; }
   persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (e) { } }
-  saveSettings() { localStorage.setItem('grudgewood-settings', JSON.stringify(this.settings)); this.applySettings(); }
+  saveSettings() { try { localStorage.setItem('grudgewood-settings', JSON.stringify(this.settings)); } catch (e) { } this.applySettings(); }
   applySettings() {
     const s = this.settings;
     this.audio.setVol('master', s.master); this.audio.setVol('music', s.music); this.audio.setVol('sfx', s.sfx);

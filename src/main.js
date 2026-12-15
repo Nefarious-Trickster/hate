@@ -8,7 +8,7 @@ try { game = new Game(document.getElementById('c'), ui); }
 catch (e) {
   console.error(e);
   const t = document.getElementById('loadtxt');
-  if (t) t.textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser, or try another browser.';
+  if (t) t.textContent = /WebGL/i.test(e && e.message) ? 'This game needs WebGL. Turn on hardware acceleration in your browser, or try another browser.' : 'Failed to start: ' + (e && e.message);
   throw e;
 }
 ui.setGame(game);

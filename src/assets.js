@@ -46,13 +46,43 @@ const DEFS = {
   lily: ['lily', null, null], animals: ['animals', null, null], guns: ['guns', null, null],
 };
 
+// Models are stored as glTF JSON with the geometry inlined as base64. Rebuild a binary glTF
+// in memory so the loader never has to fetch a data: URL (some page sandboxes forbid that).
+async function fetchModel(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(url + ' ' + res.status);
+  const json = await res.json();
+  const parts = []; let len = 0; const offs = [];
+  for (const b of json.buffers || []) {
+    const m = /^data:[^,]*;base64,(.*)$/.exec(b.uri || '');
+    if (!m) throw new Error('unexpected buffer in ' + url);
+    const bin = atob(m[1]); const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    len = (len + 3) & ~3; offs.push(len); parts.push([len, u]); len += u.length;
+  }
+  for (const v of json.bufferViews || []) { v.byteOffset = (v.byteOffset || 0) + offs[v.buffer || 0]; v.buffer = 0; }
+  json.buffers = len ? [{ byteLength: len }] : [];
+  const enc = new TextEncoder().encode(JSON.stringify(json));
+  const jl = (enc.length + 3) & ~3, bl = (len + 3) & ~3;
+  const out = new Uint8Array(12 + 8 + jl + (len ? 8 + bl : 0));
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+  dv.setUint32(12, jl, true); dv.setUint32(16, 0x4E4F534A, true);
+  out.set(enc, 20); out.fill(0x20, 20 + enc.length, 20 + jl);
+  if (len) {
+    const o = 20 + jl; dv.setUint32(o, bl, true); dv.setUint32(o + 4, 0x004E4942, true);
+    for (const [at, u] of parts) out.set(u, o + 8 + at);
+  }
+  return out.buffer;
+}
+
 export class Assets {
   constructor() { this.gltf = {}; this.prefabs = {}; this.audio = {}; this.loader = new GLTFLoader(); }
 
   async load(onProgress) {
     const total = FILES.length; let done = 0;
     await Promise.all(FILES.map(async f => {
-      this.gltf[f] = await this.loader.loadAsync(BASE + 'models/' + f + '.json');
+      this.gltf[f] = await this.loader.parseAsync(await fetchModel(BASE + 'models/' + f + '.json'), BASE + 'models/');
       done++; onProgress && onProgress(done / total, f);
     }));
     this.gltf.hero.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
