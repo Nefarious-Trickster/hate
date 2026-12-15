@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><body style="margin:0;background:#888">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const q=new URLSearchParams(location.search);
+const files=q.get('f').split(',');const anim=q.get('a');const t=+(q.get('t')||0.3);
+const W=+(q.get('w')||1400),H=+(q.get('h')||500);
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(W,H);document.body.appendChild(r.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x9ab);
+sc.add(new THREE.HemisphereLight(0xffffff,0x445533,1.5));const d=new THREE.DirectionalLight(0xffffff,2);d.position.set(3,5,4);sc.add(d);
+const cam=new THREE.PerspectiveCamera(35,W/H,0.01,1000);
+const ld=new GLTFLoader();let x=0;const mixers=[];
+const gs=await Promise.all(files.map(f=>ld.loadAsync(f)));
+let maxH=0;
+gs.forEach((g,i)=>{const o=g.scene;const b=new THREE.Box3().setFromObject(o);const s=b.getSize(new THREE.Vector3());
+ const k=1/Math.max(s.x,s.y,s.z);o.scale.setScalar(k);const b2=new THREE.Box3().setFromObject(o);const c=b2.getCenter(new THREE.Vector3());
+ o.position.x+=i*1.3-c.x;o.position.y-=b2.min.y;o.position.z-=c.z;sc.add(o);
+ if(anim&&g.animations.length){const m=new THREE.AnimationMixer(o);const an=anim.split(',');const ts=(q.get('t')||'0.3').split(',');const A=an[i%an.length],T=+ts[i%ts.length];const cl=g.animations.find(a=>a.name==A)||g.animations[0];m.clipAction(cl).play();m.update(T*cl.duration);mixers.push(m)}
+ const div=document.createElement('div');div.textContent=i+': '+f(files[i])+' '+g.animations.map(a=>a.name).join(',');div.style.cssText='font:12px sans-serif';document.body.appendChild(div);});
+function f(s){return s.split('/').slice(-2).join('/')}
+const n=files.length;cam.position.set((n-1)*0.65,0.6+(+(q.get('cy')||0)),Math.max(2.2,n*0.75));cam.lookAt((n-1)*0.65,0.45,0);
+r.render(sc,cam);window.DONE=1;
+</script></body></html>

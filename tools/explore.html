@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><body style="margin:0;background:#888;font:11px sans-serif">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const q=new URLSearchParams(location.search);
+const W=+(q.get('w')||1600),H=+(q.get('h')||1000);const start=+(q.get('s')||0),cnt=+(q.get('n')||40);
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(W,H);document.body.appendChild(r.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x99bbcc);
+sc.add(new THREE.HemisphereLight(0xffffff,0x445533,1.5));const d=new THREE.DirectionalLight(0xffffff,2);d.position.set(3,5,4);sc.add(d);
+const g=await new GLTFLoader().loadAsync(q.get('f'));
+let n=g.scene;while(n.children.length==1)n=n.children[0];
+let items=[...n.children];
+if(q.get('deep')){items=[];n.traverse(o=>{if(o.isMesh)items.push(o)})}
+const info=[];items.forEach((o,i)=>{const b=new THREE.Box3().setFromObject(o);const s=b.getSize(new THREE.Vector3());info.push(i+' '+o.name+' '+s.x.toFixed(2)+'x'+s.y.toFixed(2)+'x'+s.z.toFixed(2))});
+window.INFO=info;
+items=items.slice(start,start+cnt);
+const cols=Math.ceil(Math.sqrt(items.length*W/H)),rows=Math.ceil(items.length/cols);
+const cam=new THREE.OrthographicCamera(0,cols,0,-rows,-100,100);cam.position.set(0,0,10);
+const labels=[];
+items.forEach((o,i)=>{o.updateWorldMatrix(true,true);const c=o.clone();c.applyMatrix4(o.parent.matrixWorld);const grp=new THREE.Group();grp.add(c);
+ c.rotation.y+=0;const b=new THREE.Box3().setFromObject(grp);const s=b.getSize(new THREE.Vector3());const k=0.8/Math.max(s.x,s.y,0.0001);
+ grp.scale.setScalar(k);const b2=new THREE.Box3().setFromObject(grp);const ce=b2.getCenter(new THREE.Vector3());
+ const cx=i%cols+0.5,cy=-(Math.floor(i/cols)+0.5);grp.position.set(cx-ce.x,cy-ce.y,-ce.z);grp.rotation.x=0.0;sc.add(grp);
+ const l=document.createElement('div');l.textContent=(start+i)+' '+o.name.slice(0,22);l.style.cssText=`position:absolute;left:${(i%cols)/cols*W+2}px;top:${Math.floor(i/cols)/rows*H+2}px;color:#000`;document.body.appendChild(l)});
+r.render(sc,cam);window.DONE=1;
+</script></body></html>
