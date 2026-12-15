@@ -117,6 +117,10 @@ export class Player {
         vel.x += (wx - vel.x) * Math.min(1, 2.5 * dt); vel.z += (wz - vel.z) * Math.min(1, 2.5 * dt);
         vel.x += this.groundN.x * G * 1.1 * dt; vel.z += this.groundN.z * G * 1.1 * dt;
       } else {
+        if (!this.onGround) { // in the air you keep your momentum; input only steers
+          const cs = Math.hypot(vel.x, vel.z), ws = Math.hypot(wx, wz);
+          if (ws < 0.01) { wx = vel.x; wz = vel.z; } else if (cs > ws) { wx *= cs / ws; wz *= cs / ws; }
+        }
         const acc = this.onGround ? (this.ice > 0 ? 3 : 24) : 7;
         const dvx = wx - vel.x, dvz = wz - vel.z, dl = Math.hypot(dvx, dvz), mx = acc * dt;
         if (dl > mx) { vel.x += dvx / dl * mx; vel.z += dvz / dl * mx; } else { vel.x = wx; vel.z = wz; }

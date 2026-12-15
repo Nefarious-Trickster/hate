@@ -46,7 +46,7 @@ export function buildTerrainMesh(T, scene) {
       if (kind === 5) col.copy(pit);
       // path
       if (kind !== 4 && kind !== 5) {
-        const t = Math.min(1, Math.max(0, (hw + 0.9 - d) / 1.4));
+        const t = kind === 7 ? 0 : (L.flags[i] & 24) ? Math.min(1, Math.max(0, (hw + 0.2 - d) / 0.5)) : Math.min(1, Math.max(0, (hw + 0.9 - d) / 1.4));
         if (t > 0) { blendZone(i, 'path', c3); col.lerp(c3, t * (0.85 + 0.15 * vnoise(wx * 0.5, wz * 0.5))); }
       }
       // rock on steep ground
@@ -54,8 +54,11 @@ export function buildTerrainMesh(T, scene) {
       if (sg > 0 && kind !== 1) col.multiplyScalar(1 - 0.22 * sg);
       const r = Math.min(1, Math.max(0, (slope - 1.35) / 0.6)) * (0.55 + 0.45 * Math.max(0, vnoise(wx * 0.05, wz * 0.05)));
       if (r > 0 && kind !== 1) { blendZone(i, 'rock', c3); c3.offsetHSL(0, 0, vnoise(wx * 0.3, T.h[c] * 0.25) * 0.06); col.lerp(c3, r); }
+      if (kind === 7) { blendZone(i, 'rock', c3); col.lerp(c3, 0.7).multiplyScalar(Math.max(0.45, 1 - (L.y[i] - T.h[c]) * 0.05)); }
       const j = 1 + (hashf(cx, cz) - 0.5) * 0.07;
       cols[k] = col.r * j; cols[k + 1] = col.g * j; cols[k + 2] = col.b * j;
+      if (!T.vcol) T.vcol = new Float32Array(T.W * T.H * 3);
+      T.vcol[c * 3] = cols[k]; T.vcol[c * 3 + 1] = cols[k + 1]; T.vcol[c * 3 + 2] = cols[k + 2];
       k += 3;
     }
     const idx = [];

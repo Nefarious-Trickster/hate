@@ -27,6 +27,7 @@ button:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
 #hud { position: absolute; inset: 0; }
 #hud .tl { position: absolute; left: 18px; top: 14px; }
 #hud .tr { position: absolute; right: 18px; top: 14px; text-align: right; }
+#deaths { font-size: 30px !important; }
 #zname, #deaths, #clock { color: #fff; font-weight: 700; font-size: 20px; -webkit-text-stroke: 1.2px rgba(40,30,20,.9); paint-order: stroke fill; text-shadow: 0 2px 0 rgba(40,30,20,.7); }
 #clock { font-size: 17px; opacity: .95; }
 .prog { margin-top: 6px; width: 180px; height: 9px; border-radius: 6px; background: rgba(255,255,255,.45); border: 2px solid rgba(40,30,20,.8); overflow: hidden; }
@@ -42,9 +43,9 @@ button:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
 #card .t { color: #fff; font-size: clamp(40px, 7vw, 76px); font-weight: 700; -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill; text-shadow: 0 5px 0 var(--ink); }
 #card.on { animation: card 3.6s ease-in-out; }
 @keyframes card { 0% { opacity: 0; transform: scale(.92); } 12% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
-#death { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(0,0,0,0) 30%, rgba(60,10,0,.45)); animation: fadein .4s; }
-#death .cause { font-size: clamp(34px, 6vw, 64px); font-weight: 700; color: #fff; -webkit-text-stroke: 2.5px var(--ink); paint-order: stroke fill; text-shadow: 0 5px 0 var(--ink); text-align: center; padding: 0 20px; }
-#death .dn { margin-top: 8px; font-size: 22px; color: #fff; font-weight: 600; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+#death { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 16vh; background: rgba(70,10,0,.16); animation: fadein .12s; pointer-events: none; }
+#death .cause { font-size: clamp(28px, 4.6vw, 50px); font-weight: 700; color: #fff; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); text-align: center; padding: 0 20px; }
+#death .dn { margin-top: 4px; font-size: 20px; color: #ffd9d0; font-weight: 700; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
 .form { background: var(--cream); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 6px 0 var(--ink); padding: 18px 24px; display: flex; flex-direction: column; gap: 12px; min-width: min(380px, 90vw); }
 .form label { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 18px; font-weight: 600; }

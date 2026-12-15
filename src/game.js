@@ -77,9 +77,9 @@ export class Game {
     this.flagHopsDone = this.save.flagHops;
 
     const content = zoneContent(L);
-    const excl = content.filter(o => o.kind !== 'sign' && o.kind !== 'hat').map(o => { const p = trailPos(L, o.s); return { x: p.x, z: p.z, r: 8.5 }; });
+    const excl = content.filter(o => o.kind !== 'sign' && o.kind !== 'hat').map(o => { const p = trailPos(L, o.s); return { x: p.x, z: p.z, r: 3.5 }; });
     const pic = L.marks.picnic; excl.push({ x: pic.x - 10, z: pic.z + 4, r: 9 });
-    const e = L.marks.end; excl.push({ x: e.x + 8, z: e.z, r: 14 });
+    const e = L.marks.end; excl.push({ x: e.x + Math.sin(e.h * Math.PI / 180) * 8, z: e.z - Math.cos(e.h * Math.PI / 180) * 8, r: 14 });
     const fh = L.marks.fakeHome; excl.push({ x: fh.x, z: fh.z, r: 16 });
     this.deco = decorate(T, this.assets, scene, this.phys, excl); this.cullT = 0;
     this.clouds = buildClouds(T, this.assets, scene);
@@ -121,7 +121,7 @@ export class Game {
     try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) return s; } catch (e) { }
     return this.fresh();
   }
-  fresh() { return { v: 1, lit: {}, deaths: 0, time: 0, hats: [], hat: 'cap', flagHops: {}, fakeDone: false, maxS: 0, lost: 0, falls: 0, finished: false, best: null, started: false }; }
+  fresh() { return { v: 1, lit: {}, deaths: 0, time: 0, hats: [], hat: 'cap', flagHops: {}, zd: {}, fakeDone: false, maxS: 0, lost: 0, falls: 0, finished: false, best: null, started: false }; }
   persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (e) { } }
   saveSettings() { try { localStorage.setItem('grudgewood-settings', JSON.stringify(this.settings)); } catch (e) { } this.applySettings(); }
   applySettings() {
@@ -135,7 +135,7 @@ export class Game {
   newGame() {
     const best = this.save.best;
     this.save = this.fresh(); this.save.best = best; this.flagHopsDone = this.save.flagHops;
-    for (const f of this.flags) f.setLit(false);
+    for (const f of this.flags) { f.setLit(false); f.reset(); }
     for (const t of this.traps) { if (t.fooled) t.fooled = false; if (t.kind0 === 'hat') { t.taken = false; t.m.visible = true; } if (t.kind0 === 'bounce' && t.o0) t.o = t.o0; if (t.kind0 === 'fakehome') t.state = 'idle'; if (t.kind0 === 'home') t.state = 'idle'; if (t.kind0 === 'flag') t.kind = t.o.kind || 'real'; if (t.kind0 === 'thief') { t.state = 'idle'; if (t.hat) t.hat.visible = false; } }
     this.player.hatOff = false; this.player.setHat('cap');
     this.spawnAtSave();
@@ -176,7 +176,7 @@ export class Game {
   kill(cause, type) {
     const pl = this.player;
     if (this.state !== 'play' || !pl.kill()) return;
-    this.save.deaths++; this.persist();
+    this.save.deaths++; this.save.zd = this.save.zd || {}; this.save.zd[this.zone] = (this.save.zd[this.zone] || 0) + 1; this.persist();
     if (type === 'crush') { pl.body.scale.set(1.25, 0.18, 1.25); this.sfx('slam', pl.pos, { vol: 0.8 }); }
     if (type === 'drown') { this.sfx('splash', pl.pos, { vol: 1 }); pl.vel.set(0, -1.2, 0); }
     if (type === 'spike') this.sfx('punch', pl.pos, { vol: 1 });
@@ -304,8 +304,8 @@ export class Game {
   }
   finish() {
     this.state = 'ending'; this.player.mode = 'frozen'; this.player.play('Idle');
-    const e = this.L.marks.end;
-    this.cam.override = { pos: new THREE.Vector3(e.x - 8, e.y + 4, e.z + 9), look: new THREE.Vector3(e.x + 6, e.y + 2, e.z), speed: 1.2 };
+    const e = this.L.marks.end, fx = Math.sin(e.h * Math.PI / 180), fz = -Math.cos(e.h * Math.PI / 180);
+    this.cam.override = { pos: new THREE.Vector3(e.x - fx * 8 - fz * 9, e.y + 4, e.z - fz * 8 + fx * 9), look: new THREE.Vector3(e.x + fx * 6, e.y + 2, e.z + fz * 6), speed: 1.2 };
     this.save.finished = true;
     if (!this.save.best || this.save.time < this.save.best.time) this.save.best = { time: this.save.time, deaths: this.save.deaths };
     this.persist();
@@ -314,7 +314,7 @@ export class Game {
     if (document.pointerLockElement) document.exitPointerLock();
     setTimeout(() => this.ui.ending(this.save), 1800);
   }
-  onCatapult() { this.ui.toast(''); }
+  onCatapult() { this.noFallT = 7; }
 
   // ---------- spawning ----------
   bestCheckpoint(maxS) {
@@ -335,11 +335,11 @@ export class Game {
     this.cam.yaw = -h; this.cam.pitch = 0.32; this.cam.snap(p);
     for (const t of this.traps) t.reset();
     for (const o of this.projectiles) this.scene.remove(o.m); this.projectiles.length = 0;
-    this.si = idxAt(this.L, s); this.playerS = s; this.zone = this.L.zone[this.si]; this.knockS = null; this.anchorS = null; this.settled = 0;
+    this.si = idxAt(this.L, s); this.playerS = s; this.zone = this.L.zone[this.si]; this.knockS = null; this.anchorS = null; this.settled = 0; this.safeY = p.y; this.noFallT = 0;
     this.audio.duck(false);
   }
   respawn() {
-    const c = this.bestCheckpoint(this.playerS + 6);
+    const c = this.bestCheckpoint(1e9);
     this.spawnAt(c ? c.s + 1.2 : 1.5);
     this.ui.hideDeath();
   }
@@ -383,12 +383,31 @@ export class Game {
     for (const w of this.waterPads) {
       const dx = p.x - w.cx, dz = p.z - w.cz;
       const lx = dx * w.ca + dz * w.sa, lz = -dx * w.sa + dz * w.ca;
-      if (Math.abs(lx) > w.w / 2 + 8 || Math.abs(lz) > w.l / 2 + 8) continue;
+      if (Math.abs(lx) > w.w / 2 + 1 || Math.abs(lz) > w.l / 2 + 1 || p.y < w.surface - 4) continue;
       if (p.y < w.surface + 0.05 && !this.inWater) { this.inWater = true; this.sfx('splash', p, { vol: 0.9 }); this.fx.burst(p.clone().setY(w.surface), [0xffffff, 0xbfe6ff], 20, 3); }
       if (p.y < w.surface - 0.55) { this.kill(ZONES[w.zone].id === 'lagoon' ? 'Drowned in a lagoon.' : 'Drowned in a swamp.', 'drown'); return; }
     }
     if (p.y > -500 && this.inWater) { let wet = false; for (const w of this.waterPads) if (p.y < w.surface + 0.05 && Math.hypot(p.x - w.cx, p.z - w.cz) < Math.hypot(w.w, w.l) / 2 + 8) wet = true; this.inWater = wet; }
     if (p.y < heightAt(T, p.x, p.z) - 3) this.respawn();
+  }
+
+  // Some traps only work before (until) or after you have died a number of times in their zone.
+  trapOn(t) {
+    const o = t.o0 || t.o, zd = (this.save.zd && this.save.zd[t.zone]) || 0;
+    return (o.after == null || zd >= o.after) && (o.until == null || zd < o.until);
+  }
+
+  // Off the ledge: once you're well below the last place you stood and there's no path under you, you're dead.
+  fallCheck(dt) {
+    const pl = this.player, p = pl.pos;
+    if (this.noFallT > 0) this.noFallT -= dt;
+    if (pl.mode === 'dead' || pl.mode === 'frozen') return;
+    if (pl.onGround && (pl.ground || this.trailDist < this.width(this.playerS) / 2 + 0.7)) { this.safeY = p.y; return; }
+    if (this.noFallT > 0 || p.y > this.safeY - 4.5) return;
+    const c = cellInfo(this.T, p.x, p.z), k = c >= 0 ? this.T.kind[c] : 0;
+    if (k === 1 || k === 2) return;
+    const lines = ['Fell.', 'Fell off.', 'Stepped off the path.', 'Fell into the ravine.'];
+    this.kill(lines[this.save.deaths % lines.length], 'fall');
   }
 
   handleEvents() {
@@ -451,13 +470,13 @@ export class Game {
       if (z > (this.save.maxZone ?? 0)) { this.save.maxZone = z; this.ui.zoneCard(ZONES[z].name, z); this.persist(); }
     }
     pl.windX = 0; pl.windZ = 0; pl.ice = 0;
-    for (const t of this.traps) if (Math.abs(t.s - this.playerS) < 95 || t.state === 'flying') t.update(dt);
+    for (const t of this.traps) if ((Math.abs(t.s - this.playerS) < 95 || t.state === 'flying') && this.trapOn(t)) t.update(dt);
     pl.update(dt, input);
     this.handleEvents();
     this.updateProjectiles(dt);
-    if (this.state === 'play') this.hazards();
+    if (this.state === 'play') { this.hazards(); this.fallCheck(dt); }
     this.trackLoss(dt);
-    if (pl.mode === 'dead') { this.deadT += dt; if (this.deadT > 2.1 || (this.deadT > 0.7 && input.skip)) this.respawn(); }
+    if (pl.mode === 'dead') { this.deadT += dt; if (this.deadT > 1.1 || (this.deadT > 0.3 && input.skip)) this.respawn(); }
     if (Math.floor(this.save.time) % 15 === 0 && Math.floor(this.save.time - dt) % 15 !== 0) this.persist();
     this.ui.updateHud(this.save, this.playerS / this.L.length, ZONES[this.zone].name);
   }

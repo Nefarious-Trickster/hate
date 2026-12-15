@@ -92,6 +92,7 @@ export class Faller extends Trap {
       if (ps > this.s + this.trigger && ps < this.s + 4 && this.alive()) { this.state = 'creak'; this.t = 0; this.g.sfx('crack', this.base, { vol: 1 }); this.ang = 0; this.av = 0; }
     } else if (this.state === 'creak') {
       shake(this.root, 0.03, this.t);
+      if (this.o.dud) { if (this.t > 1.6) { this.state = 'spent'; this.root.rotation.set(0, 0, 0); } return; }
       if (this.t > (this.o.delay ?? 0.35)) { this.state = 'fall'; this.t = 0; this.root.rotation.set(0, 0, 0); this.g.sfx('woodfall', this.base); }
     } else if (this.state === 'fall') {
       this.av += 3.6 * Math.sin(this.ang + 0.25) * dt * 3; this.ang += this.av * dt;
@@ -126,14 +127,20 @@ export class Meteor extends Trap {
       this.items.push({ m, sh, t: -1, x: 0, z: 0, y: 0 });
     }
   }
-  reset() { this.state = 'idle'; for (const it of this.items) { it.m.visible = false; it.sh.visible = false; it.t = -1; } }
+  reset() { this.state = 'idle'; this.still = 0; for (const it of this.items) { it.m.visible = false; it.sh.visible = false; it.t = -1; } }
   update(dt) {
-    const ps = this.g.playerS;
-    if (this.state === 'idle' && ps > this.s - (this.o.lead ?? 3) && ps < this.s + 6 && this.alive()) {
+    const ps = this.g.playerS, pl = this.g.player;
+    let go;
+    if (this.o.idle) {
+      const near = Math.abs(ps - this.s) < (this.o.zone ?? 5);
+      this.still = near && pl.onGround && Math.hypot(pl.vel.x, pl.vel.z) < 0.8 ? (this.still || 0) + dt : 0;
+      go = this.still > this.o.idle;
+    } else go = ps > this.s - (this.o.lead ?? 3) && ps < this.s + 6;
+    if (this.state === 'idle' && go && this.alive()) {
       this.state = 'go';
       this.items.forEach((it, i) => {
         const p = this.g.player.pos, v = this.g.player.vel;
-        const T = (this.o.fall ?? 1.0) + i * 0.5;
+        const T = (this.o.fall ?? (this.o.idle ? 0.75 : 1.0)) + i * 0.5;
         let x, z;
         if (this.o.aim !== false) { x = p.x + v.x * T * 0.9; z = p.z + v.z * T * 0.9; }
         else { const q = this.g.at(this.s + i * 3); x = q.x; z = q.z; }
@@ -321,7 +328,9 @@ export class Flag extends Trap {
   }
   setLit(on) { this.lit = on; this.cloth.material.color.set(on ? 0x4fbf5a : 0xd94b3d); }
   reset() {
-    this.state = 'idle'; this.t = 0; this.hopN = 0; this.cur = this.home.clone(); this.root.position.copy(this.home); this.root.rotation.set(0, 0, 0);
+    this.state = 'idle'; this.t = 0; this.hopN = 0; this.cur = this.home.clone(); this.root.position.copy(this.home); this.root.rotation.set(0, 0, 0); this.root.visible = true;
+    if (this.kind === 'bait') this.setLit(false);
+    if (this.kind === 'run' && this.o.leap && this.g.flagHopsDone && this.g.flagHopsDone[this.idx]) { this.state = 'gone'; this.root.visible = false; return; }
     if (this.kind === 'run' && this.g.flagHopsDone && this.g.flagHopsDone[this.idx]) { this.hopN = this.hops; this.cur = this.g.at(this.s + this.hops * (this.o.hopLen ?? 14), this.side); this.root.position.copy(this.cur); }
   }
   update(dt) {
@@ -332,15 +341,20 @@ export class Flag extends Trap {
     const p = this.g.player.pos, d = Math.hypot(p.x - this.root.position.x, p.z - this.root.position.z);
     if (this.state === 'idle') {
       if (d < 1.6 && Math.abs(p.y - this.root.position.y) < 2 && this.g.player.mode === 'play') {
-        if (this.kind === 'run' && this.hopN < this.hops) { this.state = 'hop'; this.t = 0; this.from = this.root.position.clone(); this.hopN++; this.to = this.g.at(this.s + this.hopN * (this.o.hopLen ?? 14), this.side); this.g.sfx('boing', this.from, { rate: 1.4 }); if (this.hopN >= this.hops) { this.g.flagHopsDone = this.g.flagHopsDone || {}; this.g.flagHopsDone[this.idx] = true; } }
+        if (this.kind === 'run' && this.hopN < this.hops) { this.state = 'hop'; this.t = 0; this.from = this.root.position.clone(); this.hopN++; this.to = this.g.at(this.s + this.hopN * (this.o.hopLen ?? 14), this.side); if (this.o.leap && this.hopN >= this.hops) { this.to = this.g.at(this.s + (this.hopN - 0.5) * (this.o.hopLen ?? 14), this.g.downhillSide(this.s) * 9); this.to.y -= 14; this.leaping = true; } this.g.sfx('boing', this.from, { rate: 1.4 }); if (this.hopN >= this.hops) { this.g.flagHopsDone = this.g.flagHopsDone || {}; this.g.flagHopsDone[this.idx] = true; } }
         else if (this.kind === 'slap') { this.state = 'slap'; this.t = 0; }
+        else if (this.kind === 'bait') { if (!this.lit) { this.setLit(true); this.g.sfx('bell', this.root.position, { vol: 0.8 }); this.g.toast('Checkpoint'); } }
+        else if (this.kind === 'run' && this.o.leap) { }
         else if (!this.lit) { this.g.checkpoint(this); }
       } else if (this.kind === 'run' && this.hopN < this.hops && d < 4.5) { shake(this.root, 0.05, this.g.time); }
     } else if (this.state === 'hop') {
       const k = Math.min(1, this.t / 0.9);
       this.root.position.lerpVectors(this.from, this.to, k); this.root.position.y += Math.sin(k * Math.PI) * 3.5;
       this.root.rotation.y = k * Math.PI * 2;
-      if (k >= 1) { this.state = 'idle'; this.root.rotation.set(0, 0, 0); this.g.sfx('thud', this.to, { vol: 0.5 }); this.g.fx.burst(this.to, [0xb48c5a, 0x9c7a4a], 10, 2); }
+      if (k >= 1) {
+        if (this.leaping) { this.leaping = false; this.state = 'gone'; this.root.visible = false; return; }
+        this.state = 'idle'; this.root.rotation.set(0, 0, 0); this.g.sfx('thud', this.to, { vol: 0.5 }); this.g.fx.burst(this.to, [0xb48c5a, 0x9c7a4a], 10, 2);
+      }
     } else if (this.state === 'slap') {
       const k = this.t / 0.2; this.root.rotation.z = -Math.sin(Math.min(1, k) * Math.PI) * 1.2;
       if (this.t > 0.08 && !this.hit) {
@@ -391,23 +405,25 @@ export class HatThief extends Trap {
 export class Lid extends Trap {
   constructor(g, o) {
     super(g, o);
-    const s0 = o.s0, s1 = o.s1, mid = (s0 + s1) / 2, len = s1 - s0 + 2.6;
+    this.mode = o.mode || 'fake';
+    const s0 = o.s0, s1 = o.s1, mid = (s0 + s1) / 2, len = s1 - s0 + (this.mode === 'fake' ? 1.2 : 2.6);
     const c = g.at(mid), w = g.width(mid);
     this.yaw = -c.h + Math.PI / 2; // local x along trail
-    this.mode = o.mode || 'fake';
     this.pieces = [];
     const n = this.mode === 'fake' ? 1 : Math.ceil(len / 1.1);
     for (let i = 0; i < n; i++) {
       let m;
       if (this.mode === 'fake') {
-        m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, w + 0.4), new THREE.MeshLambertMaterial({ color: g.palette(mid).path, flatShading: true }));
-        const leaves = g.assets.make(g.palette(mid).floorDeco); leaves.position.set(0.5, 0.06, 0.4); leaves.scale.multiplyScalar(0.8); m.add(leaves);
+        // painted to match the path right before the hole, so it reads as more path
+        const q = g.at(s0 - 0.8), T = g.T, cc = Math.round(q.z - T.z0) * T.W + Math.round(q.x - T.x0);
+        const col = T.vcol ? new THREE.Color().setRGB(T.vcol[cc * 3], T.vcol[cc * 3 + 1], T.vcol[cc * 3 + 2], THREE.LinearSRGBColorSpace) : new THREE.Color(g.palette(mid).path);
+        m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.12, w + 0.9), new THREE.MeshLambertMaterial({ color: col, flatShading: true }));
       } else {
         m = g.assets.make('plank'); m.scale.set(1.5, 1.4, (w + 0.5) / 2.1);
         const grp = new THREE.Group(); grp.add(m); m.rotation.y = Math.PI / 2; m = grp;
       }
       const off = this.mode === 'fake' ? 0 : -len / 2 + (i + 0.5) * (len / n);
-      const pos = g.at(mid); pos.y = c.y - 0.06;
+      const pos = g.at(mid); pos.y = c.y - (this.mode === 'fake' ? 0.055 : 0.06);
       pos.x += Math.sin(c.h) * off; pos.z += -Math.cos(c.h) * off;
       m.position.copy(pos); m.rotation.y = this.yaw; m.receiveShadow = true; m.castShadow = true;
       this.add(m);
@@ -521,23 +537,24 @@ export class LogRoll extends Trap {
   reset() { for (const l of this.logs) { l.s = -1; l.piv.visible = false; } this.cool = 0.5; }
   update(dt) {
     const ps = this.g.playerS; this.cool -= dt;
-    if (ps > this.s0 - 5 && ps < this.s1 && this.cool <= 0 && this.alive()) {
+    const arm = this.o.chase ? ps > this.s0 + 4 && ps < this.s0 + 10 : ps > this.s0 - 5 && ps < this.s1;
+    if (arm && this.cool <= 0 && this.alive()) {
       const l = this.logs.find(l => l.s < 0);
-      if (l) { l.s = this.s1; l.v = 0; l.piv.visible = true; this.cool = this.o.rate ?? 2.6; this.g.sfx('stones', this.g.at(this.s1), { vol: 0.8, range: 60 }); }
+      if (l) { l.s = this.o.chase ? this.s0 : this.s1; l.v = this.o.chase ? 3 : 0; l.piv.visible = true; this.cool = this.o.rate ?? 2.6; this.g.sfx('stones', this.g.at(this.s1), { vol: 0.8, range: 60 }); }
     }
     const p = this.g.player.pos;
     for (const l of this.logs) {
       if (l.s < 0) continue;
-      l.v = Math.min(this.o.speed ?? 8.5, l.v + 9 * dt); l.s -= l.v * dt;
+      l.v = Math.min(this.o.speed ?? 8.5, l.v + 9 * dt); l.s += (this.o.chase ? 1 : -1) * l.v * dt;
       const q = this.g.at(l.s); const r = 0.55;
       l.piv.position.set(q.x, q.y + r, q.z); l.piv.rotation.y = -q.h; l.inner.rotation.x -= l.v * dt / r;
-      if (Math.abs(this.g.playerS - l.s) < 0.9 && Math.abs(p.y - q.y) < 1.1 && p.distanceTo(q) < this.g.width(l.s)) {
+      if (Math.abs(this.g.playerS - l.s) < 0.9 && p.y - q.y < 0.8 && p.y - q.y > -1 && Math.hypot(p.x - q.x, p.z - q.z) < this.g.width(l.s)) {
         const side = this.g.downhillSide(l.s);
         const dir = this.g.at(l.s, side * 3); const dx = dir.x - q.x, dz = dir.z - q.z, ll = Math.hypot(dx, dz);
         this.g.knock(dx / ll * 7 - Math.sin(q.h) * 6, 8, dz / ll * 7 + Math.cos(q.h) * 6, 0.9, 'Rolled over.');
         this.g.sfx('woodhit', p, { vol: 1 }); this.g.cam.shake(0.5);
       }
-      if (l.s < this.s0 - 8) { l.s = -1; l.piv.visible = false; this.g.sfx('thud', q, { vol: 0.4 }); }
+      if (this.o.chase ? l.s > this.s1 : l.s < this.s0 - 8) { l.s = -1; l.piv.visible = false; this.g.sfx('thud', q, { vol: 0.4 }); }
     }
   }
 }
@@ -651,7 +668,7 @@ export class FruitRain extends Trap {
       const p = this.g.player.pos, v = this.g.player.vel;
       const x = p.x + v.x * 0.9 + (Math.random() - 0.5) * 5, z = p.z + v.z * 0.9 + (Math.random() - 0.5) * 5;
       const y = heightAt(this.g.T, x, z) + 9;
-      this.g.shoot({ model: 'apple', pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(0, -2, 0), grav: 18, r: 0.5, life: 3, kind: o => this.g.knock(v.x * 0.3 + (Math.random() - 0.5) * 4, 5, v.z * 0.3 + (Math.random() - 0.5) * 4, 0.5, null), hitSfx: 'plop' });
+      this.g.shoot({ model: 'apple', pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(0, -2, 0), grav: 18, r: 0.5, life: 3, kind: o => this.g.knock(v.x * 0.5, 4, v.z * 0.5, 0.45, null), hitSfx: 'plop' });
     }
   }
 }
@@ -827,6 +844,29 @@ export class Blocker extends Trap {
       this.root.position.lerpVectors(this.home, this.dest, k); this.root.position.y += Math.abs(Math.sin(k * Math.PI * 3)) * 0.4;
       this.col.x = this.root.position.x; this.col.z = this.root.position.z;
       if (k >= 1) { this.state = 'stand'; this.g.sfx('thud', this.dest); this.g.cam.shake(0.25); }
+    }
+  }
+}
+
+// 25. An invisible branch over a gap. Jump and you hit your head on it.
+export class Bonk extends Trap {
+  constructor(g, o) {
+    super(g, o);
+    this.c = g.at(o.s);
+    const m = g.assets.make('fallenLog', 'Object_25', 1); const sz = m.userData.size;
+    m.scale.set(3.4 / sz.x, 0.45 / sz.y, 0.45 / sz.z);
+    this.m = new THREE.Group(); this.m.add(m); this.m.visible = false; this.add(this.m);
+  }
+  reset() { this.state = 'idle'; this.m.visible = false; }
+  update(dt) {
+    const pl = this.g.player, p = pl.pos;
+    if (this.state !== 'idle') return;
+    if (pl.mode === 'play' && !pl.onGround && pl.vel.y > 0.5 && Math.abs(this.g.playerS - this.s) < (this.o.r ?? 2.8) && p.y > this.c.y + 0.15) {
+      this.state = 'hit';
+      this.m.visible = true; this.m.position.set(p.x, p.y + 1.45, p.z); this.m.rotation.y = -this.c.h;
+      pl.vel.set(pl.vel.x * 0.15, -3, pl.vel.z * 0.15);
+      this.g.sfx('woodhit', p, { vol: 1 }); this.g.cam.shake(0.35);
+      this.g.fx.burst(this.m.position, this.g.palette(this.s).leaf, 12, 3);
     }
   }
 }

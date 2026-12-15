@@ -208,7 +208,7 @@ export class UI {
   lost(m) {
     const e = $('#lost'); e.textContent = '−' + Math.round(m) + ' m'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
   }
-  death(cause, n) { $('#cause').textContent = cause; $('#dn').textContent = 'Deaths: ' + n; this.show('#death', true); }
+  death(cause, n) { $('#cause').textContent = cause; $('#dn').textContent = '#' + n; const e = $('#death'); e.classList.add('hidden'); void e.offsetWidth; this.show('#death', true); }
   hideDeath() { this.show('#death', false); }
   pause(on) {
     this.show('#pause', on);

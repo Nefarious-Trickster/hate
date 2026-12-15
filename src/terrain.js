@@ -1,7 +1,8 @@
 // Heightfield solved around the trail. Trail cells and pads are fixed; the far border
 // is fixed high; everything in between is a harmonic (Laplace) fill, which has no
 // interior pits, so anything that falls always slides back down onto older trail.
-import { FLAG_GAP } from './layout.js';
+import { FLAG_GAP, FLAG_CLIFF_R, FLAG_CLIFF_L } from './layout.js';
+const CLIFF = FLAG_CLIFF_R | FLAG_CLIFF_L;
 
 export const CELL = 1;
 
@@ -69,7 +70,7 @@ export function buildTerrain(L, opts = {}) {
       if (p.r) inside = px * px + pz * pz <= p.r * p.r;
       else { const lx = px * ca + pz * sa, lz = -px * sa + pz * ca; inside = Math.abs(lx) <= p.w / 2 && Math.abs(lz) <= p.l / 2; }
       if (!inside) continue;
-      if (p.kind === 'water') { if (dist[c] < L.w[near[c]] / 2 + 3.5) { kind[c] = 6; continue; } fixed[c] = 5; h[c] = p.y; kind[c] = 4; }
+      if (p.kind === 'water') { if (dist[c] < L.w[near[c]] / 2 + 1.2) { kind[c] = 6; continue; } fixed[c] = 5; h[c] = p.y; kind[c] = 4; }
       else { fixed[c] = 2; h[c] = p.y; kind[c] = 2; }
     }
   }
@@ -78,7 +79,7 @@ export function buildTerrain(L, opts = {}) {
   // fill then makes a slope too steep to stand on, and anything knocked off slides down
   // onto the lower trail instead of stopping on a shelf.
   for (let i = 0; i < L.n; i += 2) {
-    if (L.flags[i] & FLAG_GAP) continue;
+    if (L.flags[i] & (FLAG_GAP | CLIFF)) continue;
     const h0 = L.h[i], rx = Math.cos(h0), rz = Math.sin(h0);
     if (Math.abs(rz) < 0.35) continue; // heading north/south: a hairpin
     const sd = rz > 0 ? 1 : -1, hw = L.w[i] / 2;
@@ -112,16 +113,28 @@ export function buildTerrain(L, opts = {}) {
     if (d > 45) continue;
     const yn = L.y[i];
     if (h[c] < yn + 0.2) continue;
-    const wall = yn + Math.max(0, d - 3.5) * 1.15 + Math.max(0, d - 3.5) ** 2 * 0.01;
+    const ledge = L.flags[i] & CLIFF, sh = ledge ? 0.6 : 3.5, sl = ledge ? 1.6 : 1.15;
+    const wall = yn + Math.max(0, d - sh) * sl + Math.max(0, d - sh) ** 2 * 0.01;
     if (wall > h[c]) h[c] = wall;
+  }
+  // ledges: the downhill side drops away as a cliff into a ravine
+  for (let cz = 0; cz < H; cz++) for (let cx = 0; cx < W; cx++) {
+    const c = cz * W + cx; if (fixed[c]) continue;
+    const i = near[c], f = L.flags[i] & CLIFF; if (!f) continue;
+    const d = dist[c] - L.w[i] / 2; if (d < 0.35 || d > 14) continue;
+    const lat = (cx + x0 - L.x[i]) * Math.cos(L.h[i]) + (cz + z0 - L.z[i]) * Math.sin(L.h[i]);
+    if (!((f & FLAG_CLIFF_R) && lat > 0) && !((f & FLAG_CLIFF_L) && lat < 0)) continue;
+    const yn = L.y[i], cut = Math.max(yn - 1.6 - (d - 0.35) * 2.6, yn - 11);
+    if (h[c] > cut) h[c] = cut;
+    kind[c] = 7;
   }
   // soften the stair-stepped outline where the fixed trail meets free ground
   for (let it = 0; it < 2; it++) {
     const src = h.slice();
     for (let cz = 1; cz < H - 1; cz++) for (let cx = 1; cx < W - 1; cx++) {
       const c = cz * W + cx; const i = near[c]; const d = dist[c] - L.w[i] / 2;
-      if (d < -0.15 || d > 3 || fixed[c] === 4 || fixed[c] === 2 || fixed[c] === 5) continue;
-      if (L.flags[i] & FLAG_GAP) continue;
+      if (d < -0.15 || d > 3 || fixed[c] === 1 || fixed[c] === 4 || fixed[c] === 2 || fixed[c] === 5) continue;
+      if (L.flags[i] & (FLAG_GAP | CLIFF)) continue;
       let sm = 0, n = 0;
       for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) { const cc = c + k * W + j; if (fixed[cc] === 4) continue; sm += src[cc]; n++; }
       const avg = sm / n;
@@ -133,7 +146,7 @@ export function buildTerrain(L, opts = {}) {
   for (let cz = 0; cz < H; cz++) for (let cx = 0; cx < W; cx++) {
     const c = cz * W + cx; if (fixed[c] && fixed[c] !== 3) continue;
     const i = near[c]; const d = dist[c] - L.w[i] / 2;
-    const f = Math.min(1, Math.max(0, (d - 1.5) / 6));
+    const f = kind[c] === 7 ? 0.35 : Math.min(1, Math.max(0, (d - 1.5) / 6));
     const wx = cx + x0, wz = cz + z0;
     h[c] += f * (vnoise(wx * 0.08, wz * 0.08) * 1.6 + vnoise(wx * 0.23 + 7, wz * 0.23) * 0.5);
   }

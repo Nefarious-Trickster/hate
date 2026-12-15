@@ -37,9 +37,9 @@ const D2R = Math.PI / 180;
 class Turtle {
   constructor() {
     this.x = 0; this.z = 0; this.y = 0; this.h = 0; this.s = 0;
-    this.width = 4.2; this.zone = 0; this.flags = 0;
+    this.width = 2.0; this.zone = 0; this.flags = 0;
     this.pts = []; // {x,z,y,s,h,w,zone,flags}
-    this.pads = []; this.marks = {}; this.zoneStarts = [0];
+    this.pads = []; this.marks = {}; this.zoneStarts = [0]; this.gaps = {};
     this.step = 0.5;
     this.push();
   }
@@ -67,79 +67,87 @@ class Turtle {
     }
     return this;
   }
-  zig(legs, len, dy, r, dir, turnDy = 2.5) { // stacked switchbacks
-    for (let i = 0; i < legs; i++) {
-      this.S(len, dy);
-      if (i < legs - 1) { this.A(180 * dir, r, turnDy); dir = -dir; }
-    }
-    return this;
-  }
   W(w) { this.width = w; return this; }
   F(flags) { this.flags = flags; return this; }
-  gap(len) { this.F(FLAG_GAP); this.S(len, 0); this.F(0); return this; }
+  // a hole across the path; named so traps can sit on it
+  gap(len, name) {
+    const f = this.flags; this.F(f | FLAG_GAP);
+    const s0 = this.s; this.S(len, 0); this.F(f);
+    if (name) this.gaps[name] = { s0, s1: this.s, zone: this.zone };
+    return this;
+  }
   mark(name) { this.marks[name] = { x: this.x, z: this.z, y: this.y, s: this.s, h: this.h }; return this; }
-  pad(w, l, fwd = 0, side = 0, dy = 0, kind = 'flat', extra = {}) { // rectangle aligned with heading
+  pad(w, l, fwd = 0, side = 0, dy = 0, kind = 'flat', extra = {}) { // rectangle aligned with heading: w across, l along
     const dx = Math.sin(this.h * D2R), dz = -Math.cos(this.h * D2R);
     const cx = this.x + dx * fwd + (-dz) * side, cz = this.z + dz * fwd + dx * side;
     this.pads.push({ kind, cx, cz, w, l, ang: this.h * D2R, y: this.y + dy, surface: extra.water != null ? this.y + extra.water : null, zone: this.zone, ...extra });
     return this;
   }
-  circle(r, fwd = 0, side = 0, dy = 0, kind = 'flat', extra = {}) {
-    const dx = Math.sin(this.h * D2R), dz = -Math.cos(this.h * D2R);
-    const cx = this.x + dx * fwd + (-dz) * side, cz = this.z + dz * fwd + dx * side;
-    this.pads.push({ kind, cx, cz, r, y: this.y + dy, surface: extra.water != null ? this.y + extra.water : null, zone: this.zone, ...extra });
-    return this;
-  }
   nextZone() { this.zone++; this.zoneStarts.push(this.s); return this; }
 }
 
-export const FLAG_GAP = 1, FLAG_BRIDGE = 2, FLAG_WATERSIDE = 4, FLAG_NARROW = 8;
+// FLAG_CLIFF_R / _L: the ground drops away on that side of the path (right = +side).
+export const FLAG_GAP = 1, FLAG_BRIDGE = 2, FLAG_WATERSIDE = 4, FLAG_CLIFF_R = 8, FLAG_CLIFF_L = 16;
 
 export function buildLayout() {
   const t = new Turtle();
-  // The route is a boustrophedon up a mountain face: rows alternate east/west and
-  // each row runs above the previous one, so a fall off a row's outer edge lands on
-  // the row below.
-  t.h = 90; // face east
-  // ===== Row 1 (eastbound): Picnic Meadow =====
+  // Six terraces up a mountain face, joined by hairpins. Each terrace is a narrow ledge
+  // with a ravine on its downhill (south) side. Eastbound rows drop away on the right,
+  // westbound rows on the left.
+  const E = FLAG_CLIFF_R, Wb = FLAG_CLIFF_L;
+  const hairpinL = () => t.F(0).W(3.0).A(-180, 8, 7).W(2.0);
+  const hairpinR = () => t.F(0).W(3.0).A(180, 8, 7).W(2.0);
+  t.h = 90;
+  // ===== Row 1 (east) =====
+  // 0. Picnic Meadow
   t.pad(40, 46, -12, 4, 0, 'flat');
   t.mark('picnic');
-  t.S(34, 0).S(36, 1.5).A(-14, 60, 1.5).S(36, 2.5).A(14, 60, 1.5).S(26, 2);
-  // ===== Turn 1: Pine Wood switchbacks climb north =====
+  t.W(3.2).S(10, 0).W(2.0).F(E).S(14, 0.5).gap(2.2, 'm1').S(16, 0.8).A(-8, 60, 0.3).S(10, 0.4).gap(2.6, 'm2').S(8, 0.3);
+  // 1. Pine Wood
   t.nextZone();
-  t.S(8, 0.5).zig(4, 56, 7, 7, -1, 2.8);
-  // ===== Row 2 (westbound): The Ledge =====
+  t.A(8, 60, 0.3).S(30, 1.5).gap(2.4, 'p1').S(22, 1);
+  hairpinL();
+  // ===== Row 2 (west) =====
+  // 2. The Ledge
   t.nextZone();
-  t.W(3.0).F(FLAG_NARROW).S(40, 3).A(-6, 90, 0.5).S(45, 3.5).gap(5).S(40, 3).A(6, 90, 0.5).S(45, 3.5).F(0).W(4.2);
-  // ===== Turn 2: Mushroom Hollow climbs north with ledges =====
+  t.F(Wb).S(2, 0).gap(2.2, 'l0').S(16, 1).S(18, 0.8).gap(3.0, 'l1').S(16, 0.8).A(-8, 60, 0.3).S(10, 0.5);
+  // 3. Mushroom Hollow
   t.nextZone();
-  t.S(8, 0.4).pad(40, 44, 22, -12, 0.3, 'flat').S(10, 0.3).A(50, 10, 0.4).S(2.5, 5).S(10, 0.4).A(-50, 10, 0.4).S(10, 0.3).A(90, 9, 0.4).S(2.5, 5).S(12, 0.5).A(90, 10, 0.5).S(10, 0.5).S(2.5, 5).S(10, 0.4).A(-90, 10, 0.5).S(2.5, 5).S(8, 0.4).A(90, 12, 0.6);
-  // ===== Row 3 (eastbound): Sumpwater =====
+  t.A(8, 60, 0.3).S(12, 0.4).gap(6, 'u1').S(14, 0.4).gap(6, 'u2').S(10, 0.3).S(2.5, 4.5).S(8, 0.3);
+  hairpinR();
+  // ===== Row 3 (east) =====
+  // 4. Sumpwater: a causeway with swamp on both sides
   t.nextZone();
-  t.S(6, 0.2).F(FLAG_WATERSIDE).W(3.2).pad(34, 130, 64, 0, -2.8, 'water', { water: -0.4 });
-  t.S(18, 0).A(-12, 40, 0).S(14, 0).gap(4).S(16, 0).A(20, 40, 0).S(16, 0).gap(6).S(14, 0).A(-8, 40, 0).S(16, 0.1).F(0).W(4.2);
-  // ===== Row 3: The Orchard =====
+  t.F(FLAG_WATERSIDE).pad(12, 80, 38, 0, -2.8, 'water', { water: -0.4 });
+  t.S(20, 0).gap(3.5, 's1').S(16, 0).gap(5.5, 's2').S(14, 0).gap(3, 's3').S(10, 0.2);
+  // 5. The Orchard
   t.nextZone();
-  t.S(14, 1.5).A(-8, 60, 1).S(40, 4).A(14, 60, 2).S(36, 4).mark('fakeHome').pad(15, 15, 2, -12, -0.2, 'flat').S(10, 0.3).A(-6, 60, 1).S(30, 3);
-  // ===== Row 3 east end: Crater Lagoon =====
+  t.F(E).S(14, 1).S(20, 1.5).mark('fakeHome').pad(15, 15, 2, -12, -0.2, 'flat').S(12, 0.3).gap(2.4, 'o1').S(24, 1.5);
+  hairpinL();
+  // ===== Row 4 (west) =====
+  // 6. Crater Lagoon: water below the ledge
   t.nextZone();
-  t.S(8, 0.5).F(FLAG_WATERSIDE).W(4.6).pad(64, 60, 40, 36, -3.2, 'water', { water: -0.45, sand: true });
-  t.S(20, 0).A(25, 30, 0).S(20, 0).A(-40, 30, 0).S(26, 0.2).A(15, 30, 0).S(16, 0.4).F(0).W(4.2);
-  // ===== Turn 3: Rustle Glade switchbacks climb north =====
+  t.F(Wb).pad(10, 76, 42, -7.2, -3.2, 'water', { water: -0.45, sand: true });
+  t.S(16, 0).S(14, 0).S(20, 0).gap(3, 'g1').S(20, 0.5);
+  // 7. Rustle Glade
   t.nextZone();
-  t.A(-90, 12, 1).S(6, 0.5).A(90, 10, 0.5).zig(4, 50, 8, 7, -1, 2.8);
-  // ===== Row 4 (westbound): Deadwood =====
+  t.F(Wb).S(2, 0).gap(2.2, 'a0').S(18, 1).gap(2.4, 'a1').S(24, 1).S(8.4, 0.3).S(16, 1);
+  hairpinR();
+  // ===== Row 5 (east) =====
+  // 8. Deadwood
   t.nextZone();
-  t.S(30, 3).gap(7).S(26, 3).A(-8, 60, 1).S(30, 3).gap(8).S(24, 2).A(8, 60, 1).S(30, 3);
-  // ===== Row 4: The Watching Wood =====
+  t.F(E).S(14, 0.5).gap(6.5, 'd1').S(16, 0.5).gap(7, 'd2').S(14, 0.5).gap(2.6, 'd3').S(12, 0.5);
+  // 9. The Watching Wood
   t.nextZone();
-  t.W(3.6).S(30, 2).A(-12, 60, 1).S(36, 3).A(12, 60, 1).S(34, 2).W(4.2);
-  // ===== Turn 4: Snowline switchbacks climb north =====
+  t.F(E).W(2.2).S(36, 1.5).S(8.4, 0.3).S(28, 1.5).W(2.0);
+  hairpinL();
+  // ===== Row 6 (west) =====
+  // 10. Snowline
   t.nextZone();
-  t.S(8, 1).zig(4, 46, 9, 7, 1, 2.8).S(8, 1);
-  // ===== Row 5 (eastbound): Home =====
+  t.F(Wb).S(18, 1).S(24, 1).gap(2.6, 'n1').S(28, 1.5);
+  // 11. Home
   t.nextZone();
-  t.S(30, 2).A(-10, 60, 2).S(40, 4).A(10, 60, 2).S(30, 3).mark('doorstep').pad(34, 30, 16, 0, 0.5, 'flat').S(14, 0.5);
+  t.F(Wb).S(16, 1).gap(2.6, 'h1').S(20, 1).S(14, 0.5).F(0).mark('doorstep').pad(34, 30, 16, 0, 0.5, 'flat').S(14, 0.5);
   t.mark('end');
 
   // pack
@@ -147,7 +155,7 @@ export function buildLayout() {
   const L = {
     n, x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), s: new Float32Array(n),
     h: new Float32Array(n), w: new Float32Array(n), zone: new Uint8Array(n), flags: new Uint8Array(n),
-    pads: t.pads, marks: t.marks, zoneStarts: t.zoneStarts, length: t.s, step: t.step,
+    pads: t.pads, marks: t.marks, zoneStarts: t.zoneStarts, gaps: t.gaps, length: t.s, step: t.step,
   };
   t.pts.forEach((p, i) => { L.x[i] = p.x; L.z[i] = p.z; L.y[i] = p.y; L.s[i] = p.s; L.h[i] = p.h * D2R; L.w[i] = p.w; L.zone[i] = p.zone; L.flags[i] = p.flags; });
   L.zoneStarts.push(t.s);
