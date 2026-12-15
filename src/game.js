@@ -287,6 +287,7 @@ export class Game {
 
   // ---------- story beats ----------
   fakeEnding(on) {
+    this.fakeOn = on;
     if (on) {
       this.player.mode = 'frozen'; this.player.play('Idle');
       this.ui.credits(true, true);
@@ -329,6 +330,7 @@ export class Game {
     const p = this.at(s); p.y += 0.05;
     const h = p.h;
     this.player.body.scale.set(1, 1, 1);
+    if (this.fakeOn) { this.fakeOn = false; this.ui.credits(false); }
     this.player.spawn(p, Math.atan2(Math.sin(h), -Math.cos(h)));
     this.cam.yaw = -h; this.cam.pitch = 0.32; this.cam.snap(p);
     for (const t of this.traps) t.reset();
@@ -353,7 +355,7 @@ export class Game {
     this.ui.zoneCard(ZONES[this.zone].name, this.zone);
   }
   pause(on) {
-    if (this.state !== 'play') return;
+    if (this.state !== 'play' || (on && this.player.mode === 'frozen')) return;
     this.paused = on; this.ui.pause(on); this.audio.duck(on);
     if (!on) this.last = performance.now();
   }

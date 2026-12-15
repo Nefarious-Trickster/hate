@@ -52,7 +52,7 @@ export class Assets {
   async load(onProgress) {
     const total = FILES.length; let done = 0;
     await Promise.all(FILES.map(async f => {
-      this.gltf[f] = await this.loader.loadAsync(BASE + 'models/' + f + '.glb');
+      this.gltf[f] = await this.loader.loadAsync(BASE + 'models/' + f + '.json');
       done++; onProgress && onProgress(done / total, f);
     }));
     this.gltf.hero.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });

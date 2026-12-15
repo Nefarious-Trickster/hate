@@ -3,7 +3,14 @@ import { UI } from './ui.js';
 import './style.css';
 
 const ui = new UI(document.getElementById('ui'));
-const game = new Game(document.getElementById('c'), ui);
+let game;
+try { game = new Game(document.getElementById('c'), ui); }
+catch (e) {
+  console.error(e);
+  const t = document.getElementById('loadtxt');
+  if (t) t.textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser, or try another browser.';
+  throw e;
+}
 ui.setGame(game);
 window.game = game;
 game.init().then(() => { game.audio.setMusic && null; }).catch(e => {

@@ -120,7 +120,7 @@ export function buildLayout() {
   t.S(18, 0).A(-12, 40, 0).S(14, 0).gap(4).S(16, 0).A(20, 40, 0).S(16, 0).gap(6).S(14, 0).A(-8, 40, 0).S(16, 0.1).F(0).W(4.2);
   // ===== Row 3: The Orchard =====
   t.nextZone();
-  t.S(14, 1.5).A(-8, 60, 1).S(40, 4).A(14, 60, 2).S(36, 4).mark('fakeHome').S(10, 0.3).A(-6, 60, 1).S(30, 3);
+  t.S(14, 1.5).A(-8, 60, 1).S(40, 4).A(14, 60, 2).S(36, 4).mark('fakeHome').pad(15, 15, 2, -12, -0.2, 'flat').S(10, 0.3).A(-6, 60, 1).S(30, 3);
   // ===== Row 3 east end: Crater Lagoon =====
   t.nextZone();
   t.S(8, 0.5).F(FLAG_WATERSIDE).W(4.6).pad(64, 60, 40, 36, -3.2, 'water', { water: -0.45, sand: true });

@@ -64,9 +64,9 @@ export class Pickup extends TR.Trap {
 export class FakeHome extends TR.Trap {
   constructor(g, o) {
     super(g, o);
-    const side = o.side ?? g.uphillSide(o.s), w = g.width(o.s) / 2;
+    const side = o.side ?? -1, w = g.width(o.s) / 2;
     this.side = side;
-    const hp = g.at(o.s + 2, side * (w + 7.5)); hp.y = g.at(o.s).y - 0.2;
+    const hp = g.at(o.s + 2, side * 12.5); hp.y = g.at(o.s).y - 0.2;
     const house = g.assets.make('fakeHouse'); house.position.copy(hp); this.add(house);
     const look = g.at(o.s + 2); house.lookAt(look.x, hp.y, look.z);
     house.rotation.y += o.houseYaw ?? 0;
@@ -75,9 +75,10 @@ export class FakeHome extends TR.Trap {
     const box = g.assets.make('winter', 'Cube.035', { h: 1.25 }); box.position.copy(mb); box.lookAt(g.at(o.s - 2.5).x, mb.y, g.at(o.s - 2.5).z); this.add(box);
     const lbl = textPlane(['HOME'], 0.7, 0.25, { color: '#ffffff' }); lbl.position.set(0, 1.0, 0.34); box.add(lbl);
     g.phys.addCyl({ x: mb.x, z: mb.z, r: 0.3, y0: mb.y, y1: mb.y + 1.3 });
-    this.door = g.at(o.s + 2, side * (w + 1.2));
+    this.door = g.at(o.s + 2, side * 8.4);
     this.home = hp;
   }
+  reset() { if (this.state === 'credits') this.state = 'idle'; }
   update(dt) {
     const g = this.g, p = g.player.pos; this.t += dt;
     if (this.state === 'idle') {
@@ -140,6 +141,7 @@ const K = {
 
 export function zoneContent(L) {
   const Z = L.zoneStarts;
+  const g0fake = L.marks.fakeHome.s - Z[5];
   const list = [];
   let flagIdx = 0;
   // offsets in zone k; s, s0, s1, land, toward are relative
@@ -184,6 +186,7 @@ export function zoneContent(L) {
   add(1, 'flag', { s: 292, fk: 'slap' });
 
   // 3. The Ledge: narrow, windy, one bridge.
+  add(2, 'flag', { s: 3 });
   add(2, 'sign', { s: 8, text: ['Ledge', 'Hold on'], side: 1 });
   add(2, 'gust', { s: 30, phase: 0.5 });
   add(2, 'gust', { s: 62, phase: 2.2 });
@@ -224,16 +227,16 @@ export function zoneContent(L) {
   add(5, 'punch', { s: 62, tree: 'appleTree' });
   add(5, 'sign', { s: 72, text: ['HOME', '→'], arrow: true, side: 1 });
   add(5, 'block', { s: 88 });
-  add(5, 'fakehome', { s: 113 });
+  add(5, 'fakehome', { s: g0fake });
   add(5, 'fall', { s: 136, tree: 'appleTree' });
   add(5, 'flag', { s: 150, fk: 'run', hops: 2, hopLen: 12 });
 
   // 7. Crater Lagoon: coconuts, and a palm that sends you back.
   add(6, 'coco', { s: 14 });
-  add(6, 'hat', { s: 30, side: -13, hat: 'cowboy' });
   add(6, 'coco', { s: 40, side: -1 });
   add(6, 'sign', { s: 54, text: ['Shortcut', '→'], side: 1 });
   add(6, 'catapult', { s: 60, land: -150, landSide: 0, flight: 5.5 });
+  add(6, 'hat', { s: 60, side: 0, hat: 'cowboy' });
   add(6, 'coco', { s: 84 });
   add(6, 'bazooka', { s: 104 });
   add(6, 'coco', { s: 118, side: -1 });
@@ -269,20 +272,20 @@ export function zoneContent(L) {
   // 10. The Watching Wood: the trees move when you don't look. Pausing counts as not looking.
   add(9, 'flag', { s: 3 });
   add(9, 'sign', { s: 7, text: ['Keep an eye', 'on them'], side: 1 });
-  [[20, -1], [31, 1], [45, -1], [58, 1], [72, -1], [84, 1], [98, -1]].forEach(([s, side]) => add(9, 'watcher', { s, side, speed: 3.6, off: 6 }));
-  add(9, 'hat', { s: 64, side: 9, hat: 'top' });
+  [[20, -1], [31, 1], [45, -1], [58, 1], [72, -1], [84, 1], [98, -1]].forEach(([s, side]) => add(9, 'watcher', { s, side, speed: 3.6, off: 3.2 }));
+  add(9, 'hat', { s: 64, side: 0, hat: 'top' });
   add(9, 'punch', { s: 114 });
 
   // 11. Snowline: ice, wind, more switchbacks.
   add(10, 'flag', { s: 3 });
   add(10, 'ice', { s0: 14, s1: 42 });
   add(10, 'gust', { s: 30, phase: 1.5, force: 16 });
+  add(10, 'hat', { s: 34, side: 0, hat: 'knit' });
   add(10, 'punch', { s: 62 });
   add(10, 'meteor', { s: 86, model: 'sround', cause: 'Hit by a snowball.' });
   add(10, 'ice', { s0: 94, s1: 118 });
   add(10, 'punch', { s: 106 });
   add(10, 'flag', { s: 132, fk: 'run', hops: 2, hopLen: 11 });
-  add(10, 'hat', { s: 140, side: -9, hat: 'knit' });
   add(10, 'logs', { s0: 150, s1: 188, n: 3, rate: 2.2 });
   add(10, 'sniper', { s: 200 });
   add(10, 'ice', { s0: 214, s1: 246 });
