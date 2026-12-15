@@ -185,6 +185,7 @@ export function zoneContent(L) {
   add(0, 'clap', { s: 69.5, period: 2.4 });
 
   // 1. Pine Wood, then the first hairpin
+  real(1);
   add(1, 'flag', { s: 3, fk: 'run', hops: 2, hopLen: 7, leap: true });
   add(1, 'logs', { s0: 12, s1: 34, n: 3, rate: 2.0 });
   add(1, 'lid', { gap: 'p1', mode: 'bridge', delay: 0.4 });
@@ -199,6 +200,7 @@ export function zoneContent(L) {
 
   // 2. The Ledge (westbound; uphill is right)
   U = 1;
+  real(2, -0.5);
   add(2, 'flag', { gap: 'l0', fk: 'bait', side: 0 });
   add(2, 'lid', { gap: 'l0', mode: 'fake' });
   add(2, 'gust', { s: 10, phase: 0.5 });
@@ -226,7 +228,8 @@ export function zoneContent(L) {
   add(3, 'roots', { s: 88, toward: 80, h: 4, up: 11 });
 
   // 4. Sumpwater: a causeway with swamp on both sides
-  add(4, 'flag', { s: 3, fk: 'slap' });
+  real(4);
+  add(4, 'flag', { s: 6, fk: 'slap' });
   add(4, 'sign', { s: 8, text: ['Do not feed', 'the lily pads'], side: 1 });
   add(4, 'meteor', { s: 14 });
   add(4, 'pads', { gap: 's1', n: 3 });
@@ -239,6 +242,7 @@ export function zoneContent(L) {
 
   // 5. The Orchard, and somebody else's house
   U = -1;
+  real(5);
   add(5, 'flag', { s: 3, fk: 'run', hops: 3, hopLen: 7, leap: true });
   add(5, 'fruit', { s0: 9, s1: 30, rate: 0.3 });
   add(5, 'punch', { s: 14, tree: 'appleTree' });
@@ -268,6 +272,7 @@ export function zoneContent(L) {
   add(6, 'thorns', { s: 69, len: 2 });
 
   // 7. Rustle Glade
+  real(7, -0.5);
   add(7, 'flag', { gap: 'a0', fk: 'bait', side: 0 });
   add(7, 'lid', { gap: 'a0', mode: 'fake' });
   add(7, 'logs', { s0: 7, s1: 21, n: 2, rate: 2.0 });
@@ -286,7 +291,8 @@ export function zoneContent(L) {
 
   // 8. Deadwood: holes
   U = -1;
-  add(8, 'flag', { s: 3, fk: 'slap' });
+  real(8);
+  add(8, 'flag', { s: 6, fk: 'slap' });
   add(8, 'sign', { s: 9, text: ['Bridge', 'ahead'], side: U });
   add(8, 'logbridge', { gap: 'd1' });
   add(8, 'xbow', { s: 10, off: 6, range: 9 });
@@ -311,6 +317,7 @@ export function zoneContent(L) {
 
   // 10. Snowline: ice, and wind off the ledge
   U = 1;
+  real(10);
   add(10, 'flag', { s: 3, fk: 'run', hops: 2, hopLen: 7, leap: true });
   add(10, 'ice', { s0: 10, s1: 38 });
   add(10, 'gust', { s: 24, phase: 1.5, period: 6, force: 16, side: U });
@@ -320,6 +327,7 @@ export function zoneContent(L) {
   add(10, 'sniper', { s: 64 });
 
   // 11. Home
+  real(11);
   add(11, 'meteor', { s: 6, n: 3, model: 'sround', cause: 'Hit by a snowball.' });
   add(11, 'lid', { gap: 'h1', mode: 'fake', after: 1 });
   add(11, 'punch', { s: 30 });

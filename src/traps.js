@@ -119,7 +119,7 @@ export class Faller extends Trap {
         if (along > 0.5 && along < this.len && across < 1.3 && Math.abs(p.y - mid.y) < 2.5) this.g.kill('Flattened by a tree.', 'crush');
         this.log = this.g.phys.addBox({ x: mid.x, y: mid.y + 0.35, z: mid.z, hx: this.len * 0.5, hy: 0.4, hz: 0.45, yaw: -Math.atan2(this.dz, this.dx), dynamic: true });
       }
-      this.root.quaternion.setFromAxisAngle(this.axis, -this.ang);
+      this.root.quaternion.setFromAxisAngle(this.axis, this.ang);
     }
   }
 }
@@ -767,8 +767,10 @@ export class Spores extends Trap {
 export class Clapper extends Trap {
   constructor(g, o) {
     super(g, o);
-    const w = g.width(o.s) / 2 + 1.3;
+    const w = g.width(o.s) / 2 + 0.8;
     this.a = g.at(o.s, -w); this.b = g.at(o.s, w); this.c = g.at(o.s);
+    // on the cliff side the ground drops away; keep the trunk at the path's lip, not down the cliff
+    for (const q of [this.a, this.b]) q.y = Math.max(heightAt(g.T, q.x, q.z), this.c.y - 0.25);
     this.ra = this.tree(o.tree || treeFor(g, o.s), this.a, 0, 1); this.rb = this.tree(o.tree || treeFor(g, o.s), this.b, 0, 1);
     this.axA = new THREE.Vector3(this.b.z - this.a.z, 0, -(this.b.x - this.a.x)).normalize();
     this.period = o.period ?? 2.4; this.phase = o.phase ?? 0; this.wasShut = false;
@@ -778,7 +780,7 @@ export class Clapper extends Trap {
     // closed for a short window
     const k = tt < 0.55 ? 0 : tt < 0.7 ? ease((tt - 0.55) / 0.15) : tt < 0.8 ? 1 : 1 - ease((tt - 0.8) / 0.2);
     const ang = 0.62 * k;
-    this.ra.quaternion.setFromAxisAngle(this.axA, -ang); this.rb.quaternion.setFromAxisAngle(this.axA, ang);
+    this.ra.quaternion.setFromAxisAngle(this.axA, ang); this.rb.quaternion.setFromAxisAngle(this.axA, -ang);
     const shut = k > 0.95;
     if (shut && !this.wasShut) {
       this.g.sfx('woodslam', this.c, { vol: 1, range: 35 }); this.g.fx.burst(this.c.clone().setY(this.c.y + 4), this.g.palette(this.s).leaf, 10, 3);

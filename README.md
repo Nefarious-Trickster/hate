@@ -7,7 +7,7 @@ It's a troll platformer in the style of Trees Hate You and Level Devil, with a b
 - The trail is a 2 m ledge cut into a mountain face, with a sheer drop on one side. Six terraces joined by hairpins.
 - There's a trap every few metres: trees that punch, fake floors, logs that drop on your head mid-jump, rocks that fall if you stand still, signs that lie.
 - Deaths are instant and respawn takes about a second. A counter keeps score.
-- There are four real checkpoints for the whole climb. The other flags are bait: some ring the bell and save nothing, some run away and jump off the cliff.
+- Each zone has one real checkpoint, at its start. The other flags are bait: some ring the bell and save nothing, some slap you, some run away and jump off the cliff.
 - Traps change after they get you. A fake floor holds the second time, and a tree that missed you once may swing earlier.
 
 Twelve zones, about 1 km of trail: Picnic Meadow, Pine Wood, The Ledge, Mushroom Hollow, Sumpwater, The Orchard, Crater Lagoon, Rustle Glade, Deadwood, The Watching Wood, Snowline, Home. Four hats are hidden along the way.
